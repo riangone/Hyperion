@@ -1,12 +1,12 @@
 <!DOCTYPE html>
-<html lang="zh-CN" data-theme="light">
+<html lang="ja" data-theme="light">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>AI Chat — 架构与设计</title>
-    <meta name="description" content="AI Chat：基于 ASP.NET Core 10 的多提供商 AI 工作台。多智能体 DAG 协作、混合检索长期记忆、可验证的 Harness 流水线。">
+    <title>AI Chat — VPS 上の複数 AI CLI を SSH なしで</title>
+    <meta name="description" content="AI Chat：SSH なしで VPS 上の複数 AI CLI・DeepSeek・ローカルモデルを Web / スマホ / PC から使うセルフホスト型 AI ハブ。">
     <script>
-        // 首屏前应用主题，避免闪烁。默认浅色；使用独立 key，不影响应用内的 theme 设置。
+        // 初回描画前にテーマを適用（ちらつき防止）。既定はライト。アプリ内の theme 設定とは別キー。
         (function () {
             var t = localStorage.getItem('aboutTheme') === 'dark' ? 'night' : 'light';
             document.documentElement.setAttribute('data-theme', t);
@@ -46,8 +46,6 @@
     </style>
 </head>
 <body class="min-h-screen">
-
-<!-- Nav -->
 <header class="hdr sticky top-0 z-30 border-b backdrop-blur">
     <nav class="max-w-6xl mx-auto px-4 h-14 flex items-center justify-between gap-2">
         <a href="/" class="flex items-center gap-2 font-black">
@@ -55,525 +53,494 @@
             <span>AI Chat</span>
         </a>
         <div class="hidden md:flex gap-5 text-sm opacity-80">
-            <a href="#arch" class="hover:opacity-100" data-i18n="nav.arch">架构</a>
-            <a href="#agents" class="hover:opacity-100" data-i18n="nav.agents">多智能体</a>
-            <a href="#memory" class="hover:opacity-100" data-i18n="nav.memory">记忆</a>
-            <a href="#harness" class="hover:opacity-100">Harness</a>
-            <a href="#security" class="hover:opacity-100" data-i18n="nav.security">安全</a>
-            <a href="#dev" class="hover:opacity-100" data-i18n="nav.dev">开发</a>
+            <a href="#arch" class="hover:opacity-100" data-i18n="nav.arch">アーキテクチャ</a>
+            <a href="#providers" class="hover:opacity-100" data-i18n="nav.prov">プロバイダー</a>
+            <a href="#features" class="hover:opacity-100" data-i18n="nav.feat">機能</a>
+            <a href="#vps" class="hover:opacity-100" data-i18n="nav.vps">VPS 活用</a>
+            <a href="#tradeoffs" class="hover:opacity-100" data-i18n="nav.tradeoff">長所と短所</a>
         </div>
         <div class="flex items-center gap-1">
             <select id="langSel" class="select select-bordered select-sm rounded-xl" aria-label="Language">
-                <option value="zh">中文</option>
                 <option value="ja">日本語</option>
+                <option value="zh">中文</option>
                 <option value="ko">한국어</option>
                 <option value="en">English</option>
             </select>
             <button id="themeBtn" class="btn btn-ghost btn-sm btn-square rounded-xl" aria-label="Toggle theme">🌙</button>
-            <a href="/login" class="btn btn-primary btn-sm rounded-xl" data-i18n="nav.login">Login →</a>
+            <a href="/login" class="btn btn-primary btn-sm rounded-xl" data-i18n="nav.login">ログイン →</a>
         </div>
     </nav>
 </header>
 
 <main class="max-w-6xl mx-auto px-4">
-
-<!-- Hero -->
 <section class="py-16 md:py-24 text-center">
-    <div class="badge badge-outline mb-4 opacity-80">ASP.NET Core 10 · HTMX · SQLite · Multi-Provider</div>
-    <h1 class="text-4xl md:text-6xl font-black leading-tight"><span data-i18n="hero.t1">把多家 AI CLI</span><br><span class="grad" data-i18n="hero.t2">编排成一个可验证的工作台</span></h1>
-    <p class="mt-6 max-w-2xl mx-auto opacity-75 leading-relaxed" data-i18n="hero.desc">
-        AI Chat 是一个自托管的 AI 工作台：统一接入多家 AI CLI 与本地模型，
-        以 DAG 任务图驱动多智能体协作，用混合检索的长期记忆持续理解用户，
-        并通过测试验证与品质门禁让 AI 产出的代码"可证明地不变坏"。
-    </p>
+    <div class="badge badge-outline mb-4 opacity-80">Self-hosted · Multi-CLI · DeepSeek · Local LLM · PWA</div>
+    <h1 class="text-4xl md:text-6xl font-black leading-tight"><span data-i18n="hero.t1">VPS 上の複数 AI CLI を</span><br><span class="grad" data-i18n="hero.t2">SSH なしで、どこからでも</span></h1>
+    <p class="mt-6 max-w-2xl mx-auto opacity-75 leading-relaxed" data-i18n="hero.desc">AI Chat はセルフホスト型の AI ハブです。Antigravity・Claude Code・Codex・Copilot・OpenCode・DeepSeek・ローカルモデルを 1 つの画面で切り替え、Web・スマホ・PC から使えます。API 従量課金ではなく CLI 枠や無料モデルを使うことでコストを抑え、自分の VPS 上で個人アシスタントにも、サイトやサービスを AI に開発・運用させる基盤にもなります。</p>
     <div class="mt-8 flex gap-3 justify-center flex-wrap">
-        <a href="/login" class="btn btn-primary rounded-xl px-8" data-i18n="hero.login">登录使用</a>
-        <a href="#arch" class="btn btn-ghost rounded-xl border bl" data-i18n="hero.arch">查看架构</a>
+        <a href="/login" class="btn btn-primary rounded-xl px-8" data-i18n="hero.login">ログインして使う</a>
+        <a href="/architecture.html" class="btn btn-ghost rounded-xl border bl" data-i18n="hero.doc">設計ノート</a>
     </div>
     <div class="mt-12 grid grid-cols-2 md:grid-cols-4 gap-3 max-w-3xl mx-auto">
-        <div class="glass rounded-2xl p-4"><div class="text-3xl font-black">9+</div><div class="text-xs opacity-60 mt-1" data-i18n="stat.providers">AI 提供商 / 本地模型</div></div>
-        <div class="glass rounded-2xl p-4"><div class="text-3xl font-black">21</div><div class="text-xs opacity-60 mt-1" data-i18n="stat.endpoints">Minimal API 端点模块</div></div>
-        <div class="glass rounded-2xl p-4"><div class="text-3xl font-black">~22k</div><div class="text-xs opacity-60 mt-1" data-i18n="stat.loc">行 C# 业务代码</div></div>
-        <div class="glass rounded-2xl p-4"><div class="text-3xl font-black">190+</div><div class="text-xs opacity-60 mt-1" data-i18n="stat.tests">自动化测试用例</div></div>
+        <div class="glass rounded-2xl p-4"><div class="text-3xl font-black">9</div><div class="text-xs opacity-60 mt-1" data-i18n="stat.0">AI プロバイダー（CLI / API / ローカル）</div></div>
+        <div class="glass rounded-2xl p-4"><div class="text-3xl font-black">0</div><div class="text-xs opacity-60 mt-1" data-i18n="stat.1">SSH 不要</div></div>
+        <div class="glass rounded-2xl p-4"><div class="text-3xl font-black">4</div><div class="text-xs opacity-60 mt-1" data-i18n="stat.2">UI 言語（日・中・韓・英）</div></div>
+        <div class="glass rounded-2xl p-4"><div class="text-3xl font-black">200+</div><div class="text-xs opacity-60 mt-1" data-i18n="stat.3">自動テスト</div></div>
     </div>
 </section>
 
-<!-- Architecture -->
 <section id="arch" class="py-12">
-    <h2 class="text-2xl md:text-3xl font-black mb-2" data-i18n="arch.title">系统架构</h2>
-    <p class="opacity-70 mb-8" data-i18n="arch.desc">分层清晰：入口只做注册，逻辑在端点与服务，执行层与提供商解耦。</p>
-
+    <h2 class="text-2xl md:text-3xl font-black mb-2" data-i18n="arch.title">システム構成</h2>
+    <p class="opacity-70 mb-8" data-i18n="arch.desc">スマホ・PC のブラウザから HTTPS だけで VPS 上の AI を操作。SSH は使いません。</p>
     <div class="glass rounded-3xl p-6 md:p-8 space-y-3">
         <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
-            <div class="node" data-i18n="arch.fe">🌐 <b>前端</b><br><span class="opacity-60">HTMX + Tailwind + DaisyUI · PWA · Web Push</span></div>
-            <div class="node" data-i18n="arch.rt">⚡ <b>实时通道</b><br><span class="opacity-60">SSE 流式输出 · SignalR 主动推送</span></div>
-            <div class="node" data-i18n="arch.mw">🔐 <b>中间件</b><br><span class="opacity-60">Cookie/Passkey 认证 · CSRF · 限流</span></div>
+            <div class="node" data-i18n="arch.c1">📱 <b>スマホ (PWA)</b><br><span class="opacity-60">Passkey · Web Push</span></div>
+            <div class="node" data-i18n="arch.c2">💻 <b>PC ブラウザ</b><br><span class="opacity-60">マルチセッション · ファイル管理</span></div>
+            <div class="node" data-i18n="arch.c3">📧 <b>メール</b><br><span class="opacity-60">VPS の監視・バックアップ通知</span></div>
         </div>
-        <div class="arrow">▼</div>
-        <div class="node" data-i18n="arch.ep"><b>Endpoints/</b> — Minimal API 静态模块（Chat · Memory · Skill · Harness · Project · Todo · Notes · Files · Crew · Pulse …）<br><span class="opacity-60">Program.cs 只负责服务注册与 <code class="k">MapXxxEndpoints()</code></span></div>
+        <div class="arrow">▼ HTTPS / SSE（No SSH）</div>
+        <div class="node" data-i18n="arch.gw"><b>VPS · Caddy → ASP.NET Core 10 Minimal API</b><br><span class="opacity-60">Cookie+BCrypt / Passkey / Origin CSRF / ExecutionProfile（管理者のみ書き込み可）</span></div>
         <div class="arrow">▼</div>
         <div class="grid grid-cols-2 md:grid-cols-4 gap-3">
-            <div class="node" data-i18n="arch.ai">🧠 <b>AiService</b><br><span class="opacity-60">Prompt 构建 · 流式响应</span></div>
-            <div class="node" data-i18n="arch.collab">🤝 <b>Collaboration</b><br><span class="opacity-60">DAG 编排 · 品质门禁</span></div>
-            <div class="node" data-i18n="arch.mem">📚 <b>Memory</b><br><span class="opacity-60">FTS5 + 向量 · RRF 融合</span></div>
-            <div class="node" data-i18n="arch.harness">🧪 <b>Harness</b><br><span class="opacity-60">流水线 · 评估 · 补丁验证</span></div>
+            <div class="node" data-i18n="arch.s1">💬 <b>チャット</b><br><span class="opacity-60">SSE · バックグラウンドジョブ</span></div>
+            <div class="node" data-i18n="arch.s2">🧠 <b>長期記憶</b><br><span class="opacity-60">Markdown + FTS5 + ベクトル</span></div>
+            <div class="node" data-i18n="arch.s3">✅ <b>ToDo・メモ</b><br><span class="opacity-60">リマインダー → Web Push</span></div>
+            <div class="node" data-i18n="arch.s4">📁 <b>ワークスペース</b><br><span class="opacity-60">プロジェクト · 許可ルート</span></div>
         </div>
         <div class="arrow">▼</div>
-        <div class="node" data-i18n="arch.exec"><b>ResilientCliExecutor → CliExecutorService</b><br><span class="opacity-60">IProviderAdapter 策略化 · 预热进程池 · 并发闸门 · 无输出看门狗 · 自动降级</span></div>
+        <div class="node" data-i18n="arch.exec"><b>ResilientCliExecutor → CliExecutorService</b><br><span class="opacity-60">IProviderAdapter · 予熱プール · 同時実行枠 · 無出力ウォッチドッグ · 自動フォールバック</span></div>
         <div class="arrow">▼</div>
-        <div class="grid grid-cols-3 md:grid-cols-6 gap-2 text-xs">
-            <div class="node">Claude</div><div class="node">Codex</div><div class="node">Gemini</div>
-            <div class="node">Copilot</div><div class="node">OpenCode</div><div class="node">Antigravity</div>
-            <div class="node">DeepSeek</div><div class="node">LM Studio</div><div class="node">llama.cpp</div>
-            <div class="node md:col-span-3" data-i18n="arch.mcp">MCP 插件工具</div>
+        <div class="grid grid-cols-2 md:grid-cols-4 gap-2 text-xs">
+            <div class="node">Antigravity CLI (agy)</div><div class="node">Claude Code</div>
+            <div class="node">Codex CLI</div><div class="node">Copilot CLI</div>
+            <div class="node" data-i18n="arch.oc">OpenCode CLI（無料モデル）</div>
+            <div class="node">DeepSeek dsh</div>
+            <div class="node">DeepSeek API</div><div class="node">LM Studio / llama.cpp</div>
         </div>
         <div class="arrow">▼</div>
-        <div class="node" data-i18n="arch.db">🗄️ <b>EF Core + SQLite</b> <span class="opacity-60">· Migrations 自动应用 · FTS5 trigram 索引 · 向量 sidecar 缓存</span></div>
+        <div class="node" data-i18n="arch.db">🗄️ <b>EF Core + SQLite</b> <span class='opacity-60'>· マイグレーション自動適用 · FTS5 trigram · ベクトル sidecar</span></div>
     </div>
+    <p class="text-sm opacity-60 mt-4" data-i18n="arch.port">.NET で実装していますが、構造は「Web ゲートウェイ＋子プロセス＋SSE＋SQLite」と単純なので、Go / Node.js / Python / Rust などへの移植も容易です。</p>
 </section>
 
-<!-- Design principles -->
-<section class="py-12">
-    <h2 class="text-2xl md:text-3xl font-black mb-8" data-i18n="p.title">设计思想</h2>
+<section id="providers" class="py-12">
+    <h2 class="text-2xl md:text-3xl font-black mb-2" data-i18n="prov.title">対応プロバイダーと接続方式</h2>
+    <p class="opacity-70 mb-8" data-i18n="prov.desc">CLI はサブプロセス、OpenAI 互換 API は HTTP で直接呼び出し。セッションごとに切り替えられます。</p>
+    <div class="glass rounded-3xl p-2 md:p-4 overflow-x-auto">
+    <table class="table table-sm">
+        <thead><tr><th data-i18n="prov.h1">プロバイダー</th><th data-i18n="prov.h2">接続方式</th><th data-i18n="prov.h3">補足</th></tr></thead>
+        <tbody>
+        <tr><td class="font-semibold whitespace-nowrap">Antigravity CLI (agy)</td><td data-i18n="pv1.c">CLI サブプロセス</td><td class="opacity-75" data-i18n="pv1.n">既定。枠切れ時は別モデルで自動再試行</td></tr>
+        <tr><td class="font-semibold whitespace-nowrap">Claude Code</td><td data-i18n="pv2.c">CLI サブプロセス</td><td class="opacity-75" data-i18n="pv2.n">予熱プールで起動待ちを短縮</td></tr>
+        <tr><td class="font-semibold whitespace-nowrap">Codex CLI / Copilot CLI</td><td data-i18n="pv3.c">CLI サブプロセス</td><td class="opacity-75" data-i18n="pv3.n">サブスクリプション枠を利用</td></tr>
+        <tr><td class="font-semibold whitespace-nowrap">OpenCode CLI</td><td data-i18n="pv4.c">CLI サブプロセス</td><td class="opacity-75" data-i18n="pv4.n"><b>無料モデル</b>（DeepSeek V4.1 Flash Free・GLM・MiMo など）で API 費用ゼロ</td></tr>
+        <tr><td class="font-semibold whitespace-nowrap">DeepSeek dsh</td><td data-i18n="pv5.c">CLI サブプロセス</td><td class="opacity-75" data-i18n="pv5.n">公式 DeepSeek Harness の headless モード</td></tr>
+        <tr><td class="font-semibold whitespace-nowrap">DeepSeek API</td><td data-i18n="pv6.c">HTTP 直結（SSE）</td><td class="opacity-75" data-i18n="pv6.n">OpenAI 互換・思考モード対応</td></tr>
+        <tr><td class="font-semibold whitespace-nowrap">LM Studio / llama.cpp</td><td data-i18n="pv7.c">HTTP 直結（ローカル）</td><td class="opacity-75" data-i18n="pv7.n">完全ローカル・追加費用なし</td></tr>
+        </tbody>
+    </table>
+    </div>
+    <div class="glass rounded-2xl p-5 mt-4 text-sm leading-relaxed" data-i18n="prov.ds"><b>DeepSeek は 3 通り</b>：① <b>dsh</b>（公式 CLI）② <b>DeepSeek API</b>（HTTP 直結）③ <b>OpenCode の無料モデル</b>。①②は API キーが必要、③は無料枠で動きます。失敗・枠切れ時は <code class="k">dsh → deepseek → claude → codex</code> の順に自動フォールバック。</div>
+</section>
+
+<section id="features" class="py-12">
+    <h2 class="text-2xl md:text-3xl font-black mb-2" data-i18n="feat.title">主な機能</h2>
+    <p class="opacity-70 mb-8" data-i18n="feat.desc">毎日使うための機能を、1 台の VPS と SQLite に収めています。</p>
     <div class="grid md:grid-cols-3 gap-4">
-        <div class="glass rounded-2xl p-6">
-            <div class="text-2xl mb-2">🔌</div>
-            <h3 class="font-bold mb-2" data-i18n="p1.t">提供商无关</h3>
-            <p class="text-sm opacity-70 leading-relaxed" data-i18n="p1.d">每家 CLI 的启动参数封装为独立的 <code class="k">IProviderAdapter</code>，参数序列由 Golden Test 逐字节锁定。新增提供商只需新增一个适配器，业务层零改动。</p>
+        <div class="glass rounded-2xl p-6"><div class="text-2xl mb-2">💬</div><h3 class="font-bold mb-2" data-i18n="f1.t">マルチセッション</h3><p class="text-sm opacity-70 leading-relaxed" data-i18n="f1.d">セッションごとに CLI とモデルを選択。画面を閉じてもサーバー側で完走し、完了を Web Push で通知。</p></div>
+        <div class="glass rounded-2xl p-6"><div class="text-2xl mb-2">🧠</div><h3 class="font-bold mb-2" data-i18n="f2.t">長期記憶</h3><p class="text-sm opacity-70 leading-relaxed" data-i18n="f2.d">Markdown を正本、DB を検索ミラーに。FTS5＋ベクトルを RRF で融合し、時間表現も解釈。会話後に事実を自動抽出・重複統合。</p></div>
+        <div class="glass rounded-2xl p-6"><div class="text-2xl mb-2">🗜️</div><h3 class="font-bold mb-2" data-i18n="f3.t">会話の圧縮</h3><p class="text-sm opacity-70 leading-relaxed" data-i18n="f3.d">長い会話を「目標・制約・決定・現状・残課題」の引き継ぎメモに要約し、プロバイダー別の文脈予算に収める。</p></div>
+        <div class="glass rounded-2xl p-6"><div class="text-2xl mb-2">✅</div><h3 class="font-bold mb-2" data-i18n="f4.t">アシスタント操作</h3><p class="text-sm opacity-70 leading-relaxed" data-i18n="f4.d">AI の応答から ToDo 作成・メモ保存・記憶保存を実行。期限付き ToDo はリマインダーとして通知。</p></div>
+        <div class="glass rounded-2xl p-6"><div class="text-2xl mb-2">📁</div><h3 class="font-bold mb-2" data-i18n="f5.t">ワークスペース</h3><p class="text-sm opacity-70 leading-relaxed" data-i18n="f5.d">プロジェクト単位の作業ディレクトリ、許可ルートに制限した Web ファイルマネージャー、添付ファイル。</p></div>
+        <div class="glass rounded-2xl p-6"><div class="text-2xl mb-2">🔐</div><h3 class="font-bold mb-2" data-i18n="f6.t">認証とセキュリティ</h3><p class="text-sm opacity-70 leading-relaxed" data-i18n="f6.d">Cookie + BCrypt、Passkey、Origin ベースの CSRF 対策。全 CLI 実行に ExecutionProfile を注入し、管理者以外は読み取り専用。</p></div>
+    </div>
+    <div class="glass rounded-2xl p-5 mt-4 text-sm leading-relaxed" data-i18n="feat.notify">🔔 <b>通知</b>：アプリは <b>Web Push</b>（応答完了・リマインダー）、VPS の監視・バックアップは <b>メール</b>。Slack / LINE / Telegram などの SNS 連携は現時点では未対応です。</div>
+</section>
+
+<section id="vps" class="py-12">
+    <h2 class="text-2xl md:text-3xl font-black mb-2" data-i18n="vps.title">VPS で動かすからできること</h2>
+    <p class="opacity-70 mb-8" data-i18n="vps.desc">自分の VPS で常時動いているので、チャット画面以上の使い方ができます。</p>
+    <div class="grid md:grid-cols-2 gap-4">
+        <div class="glass rounded-2xl p-6"><div class="text-2xl mb-2">🧑‍💼</div><h3 class="font-bold mb-2" data-i18n="v1.t">自分専用の個人アシスタント</h3><p class="text-sm opacity-70 leading-relaxed" data-i18n="v1.d">OpenAI の dots や Meta の Muse のような、自分を覚えていていつでも呼べるアシスタントを自前で。記憶・ToDo・メモ・リマインダー・Web Push がそろい、データはすべて自分の VPS に残ります。</p></div>
+        <div class="glass rounded-2xl p-6"><div class="text-2xl mb-2">🚀</div><h3 class="font-bold mb-2" data-i18n="v2.t">サイト・アプリ・サービスを AI が開発〜運用</h3><p class="text-sm opacity-70 leading-relaxed" data-i18n="v2.d">VPS 上の CLI はリポジトリ・ビルド・systemd・Caddy に直接触れられるので、スマホから指示するだけで開発・テスト・デプロイ・公開・保守まで任せられます。監視で異常があればメールで通知し、そのまま AI に修正を依頼。</p></div>
+    </div>
+    <div class="glass rounded-3xl p-5 mt-4">
+        <div class="grid grid-cols-2 md:grid-cols-5 gap-2 text-xs items-center">
+            <div class="node" data-i18n="v.f1">📱 スマホで指示</div>
+            <div class="node" data-i18n="v.f2">🤖 AI CLI がコード作成</div>
+            <div class="node" data-i18n="v.f3">🧪 ビルド・テスト</div>
+            <div class="node" data-i18n="v.f4">🚀 systemd + Caddy でデプロイ</div>
+            <div class="node" data-i18n="v.f5">🌐 公開 → 監視 → メール → AI が修正</div>
         </div>
-        <div class="glass rounded-2xl p-6">
-            <div class="text-2xl mb-2">🛡️</div>
-            <h3 class="font-bold mb-2" data-i18n="p2.t">权限靠能力隔离，而非正则</h3>
-            <p class="text-sm opacity-70 leading-relaxed" data-i18n="p2.d">每次 CLI 执行都注入 <code class="k">ExecutionProfile</code>：管理员为工作区可写，其他用户强制只读。真正的安全边界在执行层，而不是可被绕过的文本过滤。</p>
-        </div>
-        <div class="glass rounded-2xl p-6">
-            <div class="text-2xl mb-2">✅</div>
-            <h3 class="font-bold mb-2" data-i18n="p3.t">AI 产出必须可验证</h3>
-            <p class="text-sm opacity-70 leading-relaxed" data-i18n="p3.d">代码改动进入共享黑板前先跑测试：记录变更前的基线失败，只拦截<b>新增</b>失败。Reviewer 用 <code class="k">[QUALITY_OK]/[QUALITY_FAIL]</code> 门禁驱动定向修订。</p>
-        </div>
-        <div class="glass rounded-2xl p-6">
-            <div class="text-2xl mb-2">🔁</div>
-            <h3 class="font-bold mb-2" data-i18n="p4.t">优雅降级</h3>
-            <p class="text-sm opacity-70 leading-relaxed" data-i18n="p4.d">配额耗尽、空响应、模型被拒、长时间无输出——均被识别为失败并自动切换到下一个模型或提供商；嵌入服务不可用时检索自动退回纯关键词。</p>
-        </div>
-        <div class="glass rounded-2xl p-6">
-            <div class="text-2xl mb-2">📄</div>
-            <h3 class="font-bold mb-2" data-i18n="p5.t">文件为真，数据库为镜像</h3>
-            <p class="text-sm opacity-70 leading-relaxed" data-i18n="p5.d">长期记忆以 Markdown 文件为正本、数据库为检索镜像，启动时自动对账。用户可直接阅读与编辑自己的记忆，同时按用户严格隔离。</p>
-        </div>
-        <div class="glass rounded-2xl p-6">
-            <div class="text-2xl mb-2">🧩</div>
-            <h3 class="font-bold mb-2" data-i18n="p6.t">服务端渲染 + 渐进增强</h3>
-            <p class="text-sm opacity-70 leading-relaxed" data-i18n="p6.d">HTMX 交换服务端生成的 HTML 片段，无需重型 SPA 构建链；流式内容走 SSE，Markdown 在前端渲染，所有服务端输出均经过 HTML 编码。</p>
-        </div>
+        <p class="text-xs opacity-60 mt-3" data-i18n="v.note">このサイトを含め、同じ VPS 上の複数の Web アプリ・サービスがこの流れで開発・運用されています。</p>
     </div>
 </section>
 
-<!-- Multi-agent -->
-<section id="agents" class="py-12">
-    <h2 class="text-2xl md:text-3xl font-black mb-2" data-i18n="ag.title">多智能体协作</h2>
-    <p class="opacity-70 mb-8" data-i18n="ag.desc">两种协作模式：<b>Sequential</b> 顺序执行，以及默认的 <b>Hierarchical</b> 分层编排。</p>
-    <div class="glass rounded-3xl p-6 md:p-8">
-        <div class="grid md:grid-cols-5 gap-3 items-center">
-            <div class="node" data-i18n="ag.orch">🎯 <b>Orchestrator</b><br><span class="opacity-60">生成带依赖的任务图 (DAG)</span></div>
-            <div class="arrow hidden md:block">▶</div>
-            <div class="node" data-i18n="ag.execs">⚙️ <b>Executors</b><br><span class="opacity-60">按依赖分层，同层并行<br>共享 TaskBlackboard</span></div>
-            <div class="arrow hidden md:block">▶</div>
-            <div class="node" data-i18n="ag.rev">🔍 <b>Reviewer</b><br><span class="opacity-60">品质门禁 → 仅修订失败子任务</span></div>
-        </div>
-        <ul class="mt-6 text-sm opacity-75 space-y-2 list-disc pl-5">
-            <li data-i18n="ag.l1">智能体来源三级优先：用户显式选择 → 项目绑定智能体 → 默认流水线；文件系统中的 <code class="k">SKILL.md</code> 即可定义新智能体。</li>
-            <li data-i18n="ag.l2">重试次数由流水线阶段的 <code class="k">maxAttempts</code> 与 <code class="k">RetryOnQualityFail</code> 声明式驱动，而非写死在代码里。</li>
-            <li data-i18n="ag.l3">每个步骤完成即通过 SSE 推送中间结果（<code class="k">step-complete</code> / <code class="k">final</code> / <code class="k">done</code>），用户实时看到协作过程。</li>
-            <li data-i18n="ag.l4">Multi-AI Council：多个提供商对同一问题独立作答并交叉评议。</li>
-        </ul>
-    </div>
-</section>
-
-<!-- Memory -->
-<section id="memory" class="py-12">
-    <h2 class="text-2xl md:text-3xl font-black mb-2" data-i18n="mem.title">长期记忆与检索</h2>
-    <p class="opacity-70 mb-8" data-i18n="mem.desc">让 AI 记住"你是谁、你在做什么、你偏好什么"，并在恰当的时候想起来。</p>
+<section id="tradeoffs" class="py-12">
+    <h2 class="text-2xl md:text-3xl font-black mb-2" data-i18n="tr.title">メリットとデメリット</h2>
+    <p class="opacity-70 mb-8" data-i18n="tr.desc">個人・小規模チーム向けの割り切った設計です。</p>
     <div class="grid md:grid-cols-2 gap-4">
         <div class="glass rounded-2xl p-6">
-            <h3 class="font-bold mb-3" data-i18n="mem.h1">混合检索流水线</h3>
-            <ol class="text-sm opacity-75 space-y-2 list-decimal pl-5">
-                <li data-i18n="mem.s1">SQLite FTS5（trigram 分词，CJK 自动 3-gram 切分）召回候选</li>
-                <li data-i18n="mem.s2">多信号精排：关键词、时间衰减、使用频度</li>
-                <li data-i18n="mem.s3">可选向量通道（OpenAI 兼容 embeddings，本地多语种模型）</li>
-                <li data-i18n="mem.s4">时间表达式解析（"上周""2026-10"）生成时间通道</li>
-                <li data-i18n="mem.s5">多通道 <b>RRF 融合</b> → 字符 trigram Jaccard 去重 → Top-K 注入</li>
-            </ol>
+            <h3 class="font-bold mb-3" data-i18n="tr.pt">✅ メリット</h3>
+            <ul class="text-sm opacity-80 space-y-2 list-disc pl-5">
+                <li data-i18n="tr.p1">サブスク CLI 枠・OpenCode 無料モデル・ローカルモデルで API 費用を抑えられる</li>
+                <li data-i18n="tr.p2">SSH 不要。スマホ・PC のブラウザだけで完結</li>
+                <li data-i18n="tr.p3">単一ベンダーに縛られず、障害・枠切れ時は自動フォールバック</li>
+                <li data-i18n="tr.p4">CLI が VPS 上のコードやツールに直接触れ、開発・デプロイ・運用まで担える</li>
+                <li data-i18n="tr.p5">データはすべて自分の SQLite に。小さな VPS でも動く</li>
+            </ul>
         </div>
         <div class="glass rounded-2xl p-6">
-            <h3 class="font-bold mb-3" data-i18n="mem.h2">记忆的生命周期</h3>
-            <ul class="text-sm opacity-75 space-y-2 list-disc pl-5">
-                <li data-i18n="mem.c1"><b>自动沉淀</b>：每轮对话后异步抽取事实，近似重复则合并而非覆盖</li>
-                <li data-i18n="mem.c2"><b>结构化元数据</b>：事实类型（world / experience / preference / opinion）、发生日期、佐证次数</li>
-                <li data-i18n="mem.c3"><b>上下文压缩</b>：长对话按提供商预算压缩为交接备忘录（目标 / 约束 / 决策 / 待办）</li>
-                <li data-i18n="mem.c4"><b>技能注入</b>：按触发关键词（ASCII 词边界、CJK 子串）动态挂载技能提示</li>
+            <h3 class="font-bold mb-3" data-i18n="tr.ct">⚠️ デメリット</h3>
+            <ul class="text-sm opacity-80 space-y-2 list-disc pl-5">
+                <li data-i18n="tr.c1">リクエストごとにプロセスを起動するため初回応答が数秒遅い（予熱で一部緩和）</li>
+                <li data-i18n="tr.c2">上流 CLI の引数・出力形式の変更に追従が必要</li>
+                <li data-i18n="tr.c3">個人向け CLI 枠に依存するため、大規模な商用マルチテナントには不向き</li>
+                <li data-i18n="tr.c4">VPS 上で CLI を実行するため、認証・権限設定のミスは影響が大きい</li>
+                <li data-i18n="tr.c5">通知は Web Push とメールのみで、SNS 連携はまだない</li>
             </ul>
         </div>
     </div>
 </section>
 
-<!-- Harness -->
-<section id="harness" class="py-12">
-    <h2 class="text-2xl md:text-3xl font-black mb-2" data-i18n="h.title">Harness：可评估的 AI 流水线</h2>
-    <p class="opacity-70 mb-8" data-i18n="h.desc">流水线、提示词、输出 Schema 与策略全部声明式管理，支持热重载。</p>
-    <div class="grid md:grid-cols-4 gap-4">
-        <div class="glass rounded-2xl p-5"><h3 class="font-bold mb-2 text-sm" data-i18n="h1.t">📐 声明式流水线</h3><p class="text-xs opacity-70" data-i18n="h1.d">JSON 定义阶段、重试与门禁；Markdown 提示词模板；JSON Schema 校验输出。</p></div>
-        <div class="glass rounded-2xl p-5"><h3 class="font-bold mb-2 text-sm" data-i18n="h2.t">📊 自动评估</h3><p class="text-xs opacity-70" data-i18n="h2.d">按准确性 / 安全性 / 格式 / 有用性四维度由 AI 打分，并支持成对比较与评审校准。</p></div>
-        <div class="glass rounded-2xl p-5"><h3 class="font-bold mb-2 text-sm" data-i18n="h3.t">🧪 补丁验证</h3><p class="text-xs opacity-70" data-i18n="h3.d">自动识别 dotnet / cargo / go / npm / pytest 测试运行器，仅阻断新增失败。</p></div>
-        <div class="glass rounded-2xl p-5"><h3 class="font-bold mb-2 text-sm">💓 Project Pulse</h3><p class="text-xs opacity-70" data-i18n="h4.d">后台定期扫描项目增量提交，主动给出分析与改进建议。</p></div>
-    </div>
-</section>
-
-<!-- Execution layer -->
-<section class="py-12">
-    <h2 class="text-2xl md:text-3xl font-black mb-8" data-i18n="ex.title">执行层工程细节</h2>
-    <div class="overflow-x-auto glass rounded-2xl">
-        <table class="table text-sm">
-            <thead><tr><th data-i18n="ex.q">问题</th><th data-i18n="ex.a">方案</th></tr></thead>
-            <tbody class="opacity-80">
-                <tr><td data-i18n="ex.q1">CLI 冷启动慢（Node 运行时初始化）</td><td data-i18n="ex.a1">预热进程池：处理当前请求时异步拉起下一个进程，按 提供商/目录/输出格式 分池</td></tr>
-                <tr><td data-i18n="ex.q2">后台任务挤占交互请求</td><td data-i18n="ex.a2">全局并发闸门 + 后台独立上限，<code class="k">AsyncLocal</code> 标记工作负载类型</td></tr>
-                <tr><td data-i18n="ex.q3">CLI 静默挂起</td><td data-i18n="ex.a3">按提供商配置的首输出看门狗，超时即终止并降级</td></tr>
-                <tr><td data-i18n="ex.q4">长任务被误判超时</td><td data-i18n="ex.a4">基于"无活动"而非总时长的超时，对话与智能体模式分别配置</td></tr>
-                <tr><td data-i18n="ex.q5">模型配额耗尽</td><td data-i18n="ex.a5">实时拉取可用模型列表，识别限流后按重置时间排除并切换备用模型</td></tr>
-                <tr><td data-i18n="ex.q6">各家输出格式不一</td><td data-i18n="ex.a6">输出解析器策略化，流式增量统一归一为 SSE 事件</td></tr>
-            </tbody>
-        </table>
-    </div>
-</section>
-
-<!-- Security -->
-<section id="security" class="py-12">
-    <h2 class="text-2xl md:text-3xl font-black mb-8" data-i18n="sec.title">安全设计</h2>
-    <div class="grid md:grid-cols-3 gap-4 text-sm">
-        <div class="glass rounded-2xl p-5"><b data-i18n="sec1.t">认证</b><p class="opacity-70 mt-1" data-i18n="sec1.d">Cookie 会话 + BCrypt 哈希，支持 Passkey（WebAuthn）无密码登录。</p></div>
-        <div class="glass rounded-2xl p-5"><b>CSRF</b><p class="opacity-70 mt-1" data-i18n="sec2.d">中间件对所有写请求校验 Origin/Referer 与 Host 一致，支持强制 / 仅记录 / 关闭三种模式。</p></div>
-        <div class="glass rounded-2xl p-5"><b data-i18n="sec3.t">执行隔离</b><p class="opacity-70 mt-1" data-i18n="sec3.d">按角色注入执行档位，非管理员一律只读；文件访问经安全路径解析器防止目录穿越。</p></div>
-        <div class="glass rounded-2xl p-5"><b data-i18n="sec4.t">多租户记忆隔离</b><p class="opacity-70 mt-1" data-i18n="sec4.d">记忆按用户分目录存储与检索，提示词中明确禁止跨用户访问。</p></div>
-        <div class="glass rounded-2xl p-5"><b data-i18n="sec5.t">限流</b><p class="opacity-70 mt-1" data-i18n="sec5.d">基于真实客户端 IP（反向代理头解析后）的速率限制。</p></div>
-        <div class="glass rounded-2xl p-5"><b data-i18n="sec6.t">机密治理</b><p class="opacity-70 mt-1" data-i18n="sec6.d">凭据仅通过环境变量 / 部署配置注入，不进入仓库；生产数据库位于仓库之外。</p></div>
-    </div>
-</section>
-
-<!-- Dev -->
-<section id="dev" class="py-12">
-    <h2 class="text-2xl md:text-3xl font-black mb-8" data-i18n="dev.title">开发说明</h2>
-    <div class="grid md:grid-cols-2 gap-4">
-        <div class="glass rounded-2xl p-6">
-            <h3 class="font-bold mb-3" data-i18n="dev.stack">技术栈</h3>
-            <div class="flex flex-wrap gap-2 text-xs">
-                <span class="badge badge-outline">.NET 10 / C#</span><span class="badge badge-outline">ASP.NET Core Minimal API</span>
-                <span class="badge badge-outline">EF Core</span><span class="badge badge-outline">SQLite · FTS5</span>
-                <span class="badge badge-outline">SignalR</span><span class="badge badge-outline">SSE</span>
-                <span class="badge badge-outline">HTMX</span><span class="badge badge-outline">Tailwind · DaisyUI</span>
-                <span class="badge badge-outline">marked · mermaid</span><span class="badge badge-outline">WebAuthn</span>
-                <span class="badge badge-outline">Web Push</span><span class="badge badge-outline">MCP</span>
-                <span class="badge badge-outline">xUnit</span>
-            </div>
-            <h3 class="font-bold mt-6 mb-3" data-i18n="dev.local">本地开发</h3>
-<pre class="code rounded-xl p-4 text-xs overflow-x-auto"><code>dotnet build AiChatApp
-dotnet run   --project AiChatApp
-dotnet test  AiChatApp.Tests
-
-<span data-i18n="dev.migcomment"># 修改模型后添加迁移（启动时自动应用）</span>
-dotnet ef migrations add &lt;Name&gt; --project AiChatApp</code></pre>
-        </div>
-        <div class="glass rounded-2xl p-6">
-            <h3 class="font-bold mb-3" data-i18n="dev.conv">工程约定</h3>
-            <ul class="text-sm opacity-75 space-y-2 list-disc pl-5">
-                <li data-i18n="dev.c1"><b>Schema 演进只走 EF Migrations</b>，不删库、不手工改表。</li>
-                <li data-i18n="dev.c2"><b>适配器 Golden Test</b>：CLI 参数变更必须同时有意识地更新测试。</li>
-                <li data-i18n="dev.c3"><b>后台 CLI 调用</b>必须声明后台工作负载，进入独立并发配额。</li>
-                <li data-i18n="dev.c4"><b>静态资源版本化</b>：JS/CSS 引用带内容哈希参数，确保缓存正确失效。</li>
-                <li data-i18n="dev.c5"><b>模块解耦</b>：非核心功能（交易、单词卡、课程、资产、相册）已拆分为独立项目。</li>
-                <li data-i18n="dev.c6"><b>配置外置</b>：提供商、超时、预算、降级链全部在配置中声明，支持热重载。</li>
-            </ul>
-            <h3 class="font-bold mt-6 mb-3" data-i18n="dev.test">测试覆盖重点</h3>
-            <p class="text-sm opacity-75" data-i18n="dev.testd">协作编排、记忆检索与去重、时间解析、提供商适配与降级、CSRF、路径安全、Passkey、CLI 输出解析、配额识别等。</p>
-        </div>
-    </div>
-</section>
-
-<!-- CTA -->
 <section class="py-16 text-center">
-    <div class="glass rounded-3xl p-10">
-        <h2 class="text-2xl md:text-3xl font-black" data-i18n="cta.t">准备好开始了吗？</h2>
-        <p class="opacity-70 mt-2" data-i18n="cta.d">登录以使用多智能体协作、长期记忆与项目工作区。</p>
-        <a href="/login" class="btn btn-primary rounded-xl px-10 mt-6">Login</a>
+    <h2 class="text-2xl md:text-3xl font-black" data-i18n="cta.t">さっそく使ってみる</h2>
+    <p class="opacity-70 mt-3" data-i18n="cta.d">ログインして使うか、ソースを取得して自分の VPS にデプロイできます。</p>
+    <div class="mt-6 flex gap-3 justify-center flex-wrap">
+        <a href="/login" class="btn btn-primary rounded-xl px-8" data-i18n="cta.login">ログイン</a>
+        <a href="/architecture.html" class="btn btn-ghost rounded-xl border bl" data-i18n="cta.doc">設計ノートを読む</a>
+        <a href="https://github.com/riangone/ai-chat" target="_blank" rel="noopener noreferrer" class="btn btn-ghost rounded-xl border bl">GitHub ↗</a>
     </div>
 </section>
-
 </main>
 
-<footer class="border-t bl py-6 text-center text-xs opacity-50">
-    AI Chat · Built with ASP.NET Core 10 &amp; HTMX
+<footer class="border-t bl py-8 text-center text-xs opacity-60">
+    AI Chat · <a href="https://github.com/riangone/ai-chat" target="_blank" rel="noopener noreferrer" class="underline">github.com/riangone/ai-chat</a> · <a href="https://0101.click/privacy.html" class="underline">Privacy</a>
 </footer>
 
 <script>
 (function () {
-    // 中文为页面内联原文（无 JS 时也可读），其他语言在此定义。字典为静态可信内容，按 innerHTML 写入。
+    // 日本語はページ内のインライン原文（JS なしでも読める）。他言語はここで定義。静的な信頼済み文字列のみ innerHTML で反映する。
     var I18N = {
-        en: {
-            "meta.title": "AI Chat — Architecture & Design",
-            "nav.arch": "Architecture", "nav.agents": "Multi-Agent", "nav.memory": "Memory", "nav.security": "Security", "nav.dev": "Development", "nav.login": "Login →",
-            "hero.t1": "Orchestrating many AI CLIs", "hero.t2": "into one verifiable workbench",
-            "hero.desc": "AI Chat is a self-hosted AI workbench: it unifies multiple AI CLIs and local models, drives multi-agent collaboration with DAG task graphs, understands users over time through hybrid-retrieval long-term memory, and uses test verification and quality gates so AI-generated code provably doesn't make things worse.",
-            "hero.login": "Sign in", "hero.arch": "View architecture",
-            "stat.providers": "AI providers / local models", "stat.endpoints": "Minimal API endpoint modules", "stat.loc": "lines of C# business code", "stat.tests": "automated test cases",
-            "arch.title": "System Architecture", "arch.desc": "Clean layering: the entry point only registers, logic lives in endpoints and services, and the execution layer is decoupled from providers.",
-            "arch.fe": "🌐 <b>Frontend</b><br><span class=\"opacity-60\">HTMX + Tailwind + DaisyUI · PWA · Web Push</span>",
-            "arch.rt": "⚡ <b>Realtime</b><br><span class=\"opacity-60\">SSE streaming · SignalR proactive push</span>",
-            "arch.mw": "🔐 <b>Middleware</b><br><span class=\"opacity-60\">Cookie/Passkey auth · CSRF · Rate limiting</span>",
-            "arch.ep": "<b>Endpoints/</b> — static Minimal API modules (Chat · Memory · Skill · Harness · Project · Todo · Notes · Files · Crew · Pulse …)<br><span class=\"opacity-60\">Program.cs only handles service registration and <code class=\"k\">MapXxxEndpoints()</code></span>",
-            "arch.ai": "🧠 <b>AiService</b><br><span class=\"opacity-60\">Prompt building · Streaming</span>",
-            "arch.collab": "🤝 <b>Collaboration</b><br><span class=\"opacity-60\">DAG orchestration · Quality gates</span>",
-            "arch.mem": "📚 <b>Memory</b><br><span class=\"opacity-60\">FTS5 + vectors · RRF fusion</span>",
-            "arch.harness": "🧪 <b>Harness</b><br><span class=\"opacity-60\">Pipelines · Evaluation · Patch verification</span>",
-            "arch.exec": "<b>ResilientCliExecutor → CliExecutorService</b><br><span class=\"opacity-60\">IProviderAdapter strategies · Pre-warm pool · Concurrency gate · No-output watchdog · Auto fallback</span>",
-            "arch.mcp": "MCP plugin tools",
-            "arch.db": "🗄️ <b>EF Core + SQLite</b> <span class=\"opacity-60\">· Auto-applied migrations · FTS5 trigram index · Vector sidecar cache</span>",
-            "p.title": "Design Principles",
-            "p1.t": "Provider-agnostic", "p1.d": "Each CLI's launch arguments are encapsulated in its own <code class=\"k\">IProviderAdapter</code>, with argument sequences locked byte-for-byte by golden tests. Adding a provider means adding one adapter — zero changes to business logic.",
-            "p2.t": "Isolation by capability, not regex", "p2.d": "Every CLI execution is injected with an <code class=\"k\">ExecutionProfile</code>: admins get a writable workspace, everyone else is forced read-only. The real security boundary lives in the execution layer, not in bypassable text filters.",
-            "p3.t": "AI output must be verifiable", "p3.d": "Code changes run tests before entering the shared blackboard: baseline failures are recorded first and only <b>new</b> failures are blocked. The Reviewer's <code class=\"k\">[QUALITY_OK]/[QUALITY_FAIL]</code> gate drives targeted revisions.",
-            "p4.t": "Graceful degradation", "p4.d": "Quota exhaustion, empty responses, rejected models, long silences — all are detected as failures and automatically switched to the next model or provider; when the embedding service is down, retrieval falls back to keywords only.",
-            "p5.t": "Files are truth, the DB is a mirror", "p5.d": "Long-term memories are canonical Markdown files with the database as a search mirror, reconciled at startup. Users can read and edit their own memories directly, with strict per-user isolation.",
-            "p6.t": "Server rendering + progressive enhancement", "p6.d": "HTMX swaps server-generated HTML fragments with no heavy SPA build chain; streaming goes over SSE, Markdown renders on the client, and all server output is HTML-encoded.",
-            "ag.title": "Multi-Agent Collaboration", "ag.desc": "Two modes: <b>Sequential</b> execution, and the default <b>Hierarchical</b> orchestration.",
-            "ag.orch": "🎯 <b>Orchestrator</b><br><span class=\"opacity-60\">Builds a dependency task graph (DAG)</span>",
-            "ag.execs": "⚙️ <b>Executors</b><br><span class=\"opacity-60\">Layered by dependency, parallel within a layer<br>Shared TaskBlackboard</span>",
-            "ag.rev": "🔍 <b>Reviewer</b><br><span class=\"opacity-60\">Quality gate → revise only failed subtasks</span>",
-            "ag.l1": "Three-tier agent sourcing: explicit user selection → project-bound agents → default pipeline; a <code class=\"k\">SKILL.md</code> on the filesystem is enough to define a new agent.",
-            "ag.l2": "Retries are declaratively driven by each stage's <code class=\"k\">maxAttempts</code> and <code class=\"k\">RetryOnQualityFail</code>, not hard-coded.",
-            "ag.l3": "Every finished step is pushed over SSE (<code class=\"k\">step-complete</code> / <code class=\"k\">final</code> / <code class=\"k\">done</code>), so users watch the collaboration live.",
-            "ag.l4": "Multi-AI Council: several providers answer the same question independently and cross-review each other.",
-            "mem.title": "Long-term Memory & Retrieval", "mem.desc": "Lets the AI remember who you are, what you're working on and what you prefer — and recall it at the right moment.",
-            "mem.h1": "Hybrid retrieval pipeline",
-            "mem.s1": "SQLite FTS5 (trigram tokenizer, automatic 3-gram splitting for CJK) recalls candidates",
-            "mem.s2": "Multi-signal re-ranking: keywords, time decay, usage frequency",
-            "mem.s3": "Optional vector channel (OpenAI-compatible embeddings, local multilingual model)",
-            "mem.s4": "Temporal expression parsing (\"last week\", \"2026-10\") produces a time channel",
-            "mem.s5": "Multi-channel <b>RRF fusion</b> → character-trigram Jaccard dedup → Top-K injection",
-            "mem.h2": "Memory lifecycle",
-            "mem.c1": "<b>Auto-capture</b>: facts are extracted asynchronously after each turn; near-duplicates are merged, not overwritten",
-            "mem.c2": "<b>Structured metadata</b>: fact type (world / experience / preference / opinion), date of occurrence, evidence count",
-            "mem.c3": "<b>Context compaction</b>: long conversations are compressed into hand-off memos (goal / constraints / decisions / open items) within per-provider budgets",
-            "mem.c4": "<b>Skill injection</b>: skill prompts are mounted dynamically by trigger keywords (ASCII word boundaries, CJK substrings)",
-            "h.title": "Harness: Evaluable AI Pipelines", "h.desc": "Pipelines, prompts, output schemas and policies are all managed declaratively with hot reload.",
-            "h1.t": "📐 Declarative pipelines", "h1.d": "JSON defines stages, retries and gates; Markdown prompt templates; JSON Schema validates output.",
-            "h2.t": "📊 Auto evaluation", "h2.d": "AI scores on four axes — accuracy, safety, format, helpfulness — with pairwise comparison and judge calibration.",
-            "h3.t": "🧪 Patch verification", "h3.d": "Auto-detects dotnet / cargo / go / npm / pytest runners and blocks only new failures.",
-            "h4.d": "Periodically scans incremental project commits in the background and proactively offers analysis and suggestions.",
-            "ex.title": "Execution Layer Engineering", "ex.q": "Problem", "ex.a": "Solution",
-            "ex.q1": "Slow CLI cold start (Node runtime init)", "ex.a1": "Pre-warm pool: spawn the next process asynchronously while serving the current request, pooled by provider / directory / output format",
-            "ex.q2": "Background jobs starving interactive requests", "ex.a2": "Global concurrency gate plus a separate background cap, with <code class=\"k\">AsyncLocal</code> tagging the workload type",
-            "ex.q3": "Silent CLI hangs", "ex.a3": "Per-provider first-output watchdog: kill and fall back on timeout",
-            "ex.q4": "Long tasks misjudged as timed out", "ex.a4": "Inactivity-based (not total-duration) timeouts, configured separately for chat and agent modes",
-            "ex.q5": "Model quota exhaustion", "ex.a5": "Live model list; on rate limiting, exclude until reset time and switch to a backup model",
-            "ex.q6": "Inconsistent output formats across vendors", "ex.a6": "Strategy-based output parsers normalize streaming deltas into unified SSE events",
-            "sec.title": "Security Design",
-            "sec1.t": "Authentication", "sec1.d": "Cookie sessions + BCrypt hashing, with passwordless Passkey (WebAuthn) sign-in.",
-            "sec2.d": "Middleware checks that Origin/Referer matches Host on every write request; Enforce / LogOnly / Off modes.",
-            "sec3.t": "Execution isolation", "sec3.d": "Role-based execution profiles — non-admins are always read-only; file access goes through a safe path resolver to prevent traversal.",
-            "sec4.t": "Multi-tenant memory isolation", "sec4.d": "Memories are stored and searched in per-user directories, and prompts explicitly forbid cross-user access.",
-            "sec5.t": "Rate limiting", "sec5.d": "Rate limits keyed on the real client IP (after resolving reverse-proxy headers).",
-            "sec6.t": "Secrets governance", "sec6.d": "Credentials are injected only via environment variables / deployment config, never committed; the production database lives outside the repo.",
-            "dev.title": "Development", "dev.stack": "Tech stack", "dev.local": "Local development", "dev.migcomment": "# After changing models, add a migration (applied automatically at startup)",
-            "dev.conv": "Engineering conventions",
-            "dev.c1": "<b>Schema evolves only via EF Migrations</b> — never drop the DB or hand-edit tables.",
-            "dev.c2": "<b>Adapter golden tests</b>: any CLI argument change must deliberately update the tests too.",
-            "dev.c3": "<b>Background CLI calls</b> must declare a background workload and use the separate concurrency quota.",
-            "dev.c4": "<b>Versioned static assets</b>: JS/CSS references carry a content-hash parameter so caches invalidate correctly.",
-            "dev.c5": "<b>Module decoupling</b>: non-core features (trading, vocab cards, courses, assets, photos) were split into separate projects.",
-            "dev.c6": "<b>Externalized config</b>: providers, timeouts, budgets and fallback chains are all declared in config with hot reload.",
-            "dev.test": "Test coverage focus", "dev.testd": "Collaboration orchestration, memory retrieval & dedup, temporal parsing, provider adapters & fallback, CSRF, path safety, Passkey, CLI output parsing, quota detection, and more.",
-            "cta.t": "Ready to get started?", "cta.d": "Sign in to use multi-agent collaboration, long-term memory and project workspaces."
-        },
-        ja: {
-            "meta.title": "AI Chat — アーキテクチャと設計",
-            "nav.arch": "アーキテクチャ", "nav.agents": "マルチエージェント", "nav.memory": "記憶", "nav.security": "セキュリティ", "nav.dev": "開発", "nav.login": "ログイン →",
-            "hero.t1": "複数の AI CLI を", "hero.t2": "検証可能なひとつのワークベンチへ",
-            "hero.desc": "AI Chat はセルフホスト型の AI ワークベンチです。複数の AI CLI とローカルモデルを統合し、DAG タスクグラフでマルチエージェント協調を駆動、ハイブリッド検索の長期記憶でユーザーを継続的に理解し、テスト検証と品質ゲートによって AI が生成したコードが「悪化しないこと」を保証します。",
-            "hero.login": "ログインして使う", "hero.arch": "アーキテクチャを見る",
-            "stat.providers": "AI プロバイダー / ローカルモデル", "stat.endpoints": "Minimal API エンドポイントモジュール", "stat.loc": "行の C# 業務コード", "stat.tests": "自動テストケース",
-            "arch.title": "システムアーキテクチャ", "arch.desc": "明確なレイヤー分割：エントリは登録のみ、ロジックはエンドポイントとサービスに、実行層はプロバイダーから分離。",
-            "arch.fe": "🌐 <b>フロントエンド</b><br><span class=\"opacity-60\">HTMX + Tailwind + DaisyUI · PWA · Web Push</span>",
-            "arch.rt": "⚡ <b>リアルタイム</b><br><span class=\"opacity-60\">SSE ストリーミング · SignalR プッシュ</span>",
-            "arch.mw": "🔐 <b>ミドルウェア</b><br><span class=\"opacity-60\">Cookie/Passkey 認証 · CSRF · レート制限</span>",
-            "arch.ep": "<b>Endpoints/</b> — Minimal API 静的モジュール（Chat · Memory · Skill · Harness · Project · Todo · Notes · Files · Crew · Pulse …）<br><span class=\"opacity-60\">Program.cs はサービス登録と <code class=\"k\">MapXxxEndpoints()</code> のみ</span>",
-            "arch.ai": "🧠 <b>AiService</b><br><span class=\"opacity-60\">プロンプト構築 · ストリーミング応答</span>",
-            "arch.collab": "🤝 <b>Collaboration</b><br><span class=\"opacity-60\">DAG オーケストレーション · 品質ゲート</span>",
-            "arch.mem": "📚 <b>Memory</b><br><span class=\"opacity-60\">FTS5 + ベクトル · RRF 融合</span>",
-            "arch.harness": "🧪 <b>Harness</b><br><span class=\"opacity-60\">パイプライン · 評価 · パッチ検証</span>",
-            "arch.exec": "<b>ResilientCliExecutor → CliExecutorService</b><br><span class=\"opacity-60\">IProviderAdapter 戦略化 · 予熱プロセスプール · 同時実行ゲート · 無出力ウォッチドッグ · 自動フォールバック</span>",
-            "arch.mcp": "MCP プラグインツール",
-            "arch.db": "🗄️ <b>EF Core + SQLite</b> <span class=\"opacity-60\">· マイグレーション自動適用 · FTS5 trigram インデックス · ベクトル sidecar キャッシュ</span>",
-            "p.title": "設計思想",
-            "p1.t": "プロバイダー非依存", "p1.d": "各 CLI の起動引数は独立した <code class=\"k\">IProviderAdapter</code> にカプセル化され、引数列はゴールデンテストでバイト単位に固定。プロバイダー追加はアダプター1つの追加だけで、業務層は無変更。",
-            "p2.t": "権限は正規表現ではなく能力で隔離", "p2.d": "すべての CLI 実行に <code class=\"k\">ExecutionProfile</code> を注入：管理者はワークスペース書き込み可、その他は強制読み取り専用。真のセキュリティ境界は、回避可能なテキストフィルタではなく実行層にあります。",
-            "p3.t": "AI の成果物は検証可能であること", "p3.d": "コード変更は共有ブラックボードに入る前にテストを実行：変更前の基線失敗を記録し、<b>新規</b>失敗のみをブロック。Reviewer の <code class=\"k\">[QUALITY_OK]/[QUALITY_FAIL]</code> ゲートが的を絞った修訂を駆動。",
-            "p4.t": "グレースフルデグラデーション", "p4.d": "クォータ枯渇・空応答・モデル拒否・長時間の無出力はすべて失敗として検知され、次のモデルやプロバイダーへ自動切替。埋め込みサービス停止時はキーワード検索のみに自動退避。",
-            "p5.t": "ファイルが正、DB はミラー", "p5.d": "長期記憶は Markdown ファイルを正本、DB を検索用ミラーとし、起動時に自動照合。ユーザーは自分の記憶を直接閲覧・編集でき、ユーザー単位で厳格に隔離。",
-            "p6.t": "サーバーレンダリング + プログレッシブエンハンスメント", "p6.d": "HTMX がサーバー生成の HTML フラグメントを差し替え、重い SPA ビルドは不要。ストリームは SSE、Markdown はフロントで描画し、サーバー出力はすべて HTML エンコード済み。",
-            "ag.title": "マルチエージェント協調", "ag.desc": "2つの協調モード：<b>Sequential</b>（直列実行）と、既定の <b>Hierarchical</b>（階層オーケストレーション）。",
-            "ag.orch": "🎯 <b>Orchestrator</b><br><span class=\"opacity-60\">依存関係付きタスクグラフ (DAG) を生成</span>",
-            "ag.execs": "⚙️ <b>Executors</b><br><span class=\"opacity-60\">依存でレイヤー分割、同層は並行<br>TaskBlackboard を共有</span>",
-            "ag.rev": "🔍 <b>Reviewer</b><br><span class=\"opacity-60\">品質ゲート → 失敗サブタスクのみ修訂</span>",
-            "ag.l1": "エージェント選択の3段階優先：ユーザーの明示選択 → プロジェクトのエージェント → 既定パイプライン。ファイルシステム上の <code class=\"k\">SKILL.md</code> だけで新エージェントを定義可能。",
-            "ag.l2": "リトライ回数はコードに固定せず、ステージの <code class=\"k\">maxAttempts</code> と <code class=\"k\">RetryOnQualityFail</code> で宣言的に制御。",
-            "ag.l3": "各ステップ完了ごとに SSE で中間結果を送信（<code class=\"k\">step-complete</code> / <code class=\"k\">final</code> / <code class=\"k\">done</code>）、協調の過程をリアルタイムに表示。",
-            "ag.l4": "Multi-AI Council：複数プロバイダーが同じ質問に独立回答し、相互にレビュー。",
-            "mem.title": "長期記憶と検索", "mem.desc": "「あなたが誰で、何をしていて、何を好むか」を AI が覚え、適切なタイミングで思い出します。",
-            "mem.h1": "ハイブリッド検索パイプライン",
-            "mem.s1": "SQLite FTS5（trigram トークナイザ、CJK は自動 3-gram 分割）で候補を取得",
-            "mem.s2": "多シグナル再ランク：キーワード、時間減衰、利用頻度",
-            "mem.s3": "オプションのベクトルチャネル（OpenAI 互換 embeddings、ローカル多言語モデル）",
-            "mem.s4": "時間表現の解析（「先週」「2026-10」）で時間チャネルを生成",
-            "mem.s5": "多チャネル <b>RRF 融合</b> → 文字 trigram Jaccard で重複除去 → Top-K 注入",
-            "mem.h2": "記憶のライフサイクル",
-            "mem.c1": "<b>自動蓄積</b>：毎ターン後に非同期で事実を抽出、近似重複は上書きせずマージ",
-            "mem.c2": "<b>構造化メタデータ</b>：事実種別（world / experience / preference / opinion）、発生日、裏付け回数",
-            "mem.c3": "<b>コンテキスト圧縮</b>：長い会話をプロバイダー別予算で引き継ぎメモ（目標 / 制約 / 決定 / 未解決）に圧縮",
-            "mem.c4": "<b>スキル注入</b>：トリガーキーワード（ASCII は単語境界、CJK は部分一致）でスキルプロンプトを動的に装着",
-            "h.title": "Harness：評価可能な AI パイプライン", "h.desc": "パイプライン・プロンプト・出力スキーマ・ポリシーをすべて宣言的に管理し、ホットリロードに対応。",
-            "h1.t": "📐 宣言的パイプライン", "h1.d": "JSON でステージ・リトライ・ゲートを定義。Markdown プロンプトテンプレート、JSON Schema で出力を検証。",
-            "h2.t": "📊 自動評価", "h2.d": "正確性 / 安全性 / 形式 / 有用性の4基準で AI が採点。ペア比較と評価者キャリブレーションにも対応。",
-            "h3.t": "🧪 パッチ検証", "h3.d": "dotnet / cargo / go / npm / pytest のテストランナーを自動検出し、新規失敗のみをブロック。",
-            "h4.d": "バックグラウンドでプロジェクトの増分コミットを定期スキャンし、分析と改善提案を能動的に提示。",
-            "ex.title": "実行層のエンジニアリング", "ex.q": "課題", "ex.a": "解決策",
-            "ex.q1": "CLI の冷起動が遅い（Node ランタイム初期化）", "ex.a1": "予熱プロセスプール：現在のリクエスト処理中に次のプロセスを非同期起動、プロバイダー/ディレクトリ/出力形式ごとにプール",
-            "ex.q2": "バックグラウンド処理が対話リクエストを圧迫", "ex.a2": "グローバル同時実行ゲート + バックグラウンド専用上限、<code class=\"k\">AsyncLocal</code> でワークロード種別を識別",
-            "ex.q3": "CLI のサイレントハング", "ex.a3": "プロバイダー別の初回出力ウォッチドッグ、タイムアウトで kill してフォールバック",
-            "ex.q4": "長時間タスクの誤タイムアウト", "ex.a4": "総時間ではなく「非活動」ベースのタイムアウト、チャットとエージェントモードで個別設定",
-            "ex.q5": "モデルのクォータ枯渇", "ex.a5": "利用可能モデル一覧をライブ取得、レート制限を検知したらリセット時刻まで除外し予備モデルへ切替",
-            "ex.q6": "ベンダーごとに異なる出力形式", "ex.a6": "出力パーサーを戦略化し、ストリーム差分を統一 SSE イベントに正規化",
-            "sec.title": "セキュリティ設計",
-            "sec1.t": "認証", "sec1.d": "Cookie セッション + BCrypt ハッシュ、Passkey（WebAuthn）によるパスワードレスログインに対応。",
-            "sec2.d": "ミドルウェアがすべての書き込みリクエストで Origin/Referer と Host の一致を検証。Enforce / LogOnly / Off の3モード。",
-            "sec3.t": "実行隔離", "sec3.d": "ロールに応じた実行プロファイルを注入し、非管理者は常に読み取り専用。ファイルアクセスは安全なパス解決でディレクトリトラバーサルを防止。",
-            "sec4.t": "マルチテナント記憶隔離", "sec4.d": "記憶はユーザー別ディレクトリで保存・検索され、プロンプトでユーザー間アクセスを明示的に禁止。",
-            "sec5.t": "レート制限", "sec5.d": "リバースプロキシヘッダー解決後の実クライアント IP に基づくレート制限。",
-            "sec6.t": "機密管理", "sec6.d": "資格情報は環境変数 / デプロイ設定からのみ注入しリポジトリに含めない。本番 DB はリポジトリ外に配置。",
-            "dev.title": "開発ガイド", "dev.stack": "技術スタック", "dev.local": "ローカル開発", "dev.migcomment": "# モデル変更後はマイグレーションを追加（起動時に自動適用）",
-            "dev.conv": "開発規約",
-            "dev.c1": "<b>スキーマ変更は EF Migrations のみ</b>。DB 削除や手動のテーブル変更はしない。",
-            "dev.c2": "<b>アダプターのゴールデンテスト</b>：CLI 引数を変えるときはテストも意図的に更新する。",
-            "dev.c3": "<b>バックグラウンドの CLI 呼び出し</b>はバックグラウンドワークロードを宣言し、専用の同時実行枠に入れる。",
-            "dev.c4": "<b>静的リソースのバージョニング</b>：JS/CSS 参照に内容ハッシュを付けてキャッシュを確実に無効化。",
-            "dev.c5": "<b>モジュール分離</b>：非コア機能（取引、単語帳、コース、資産、写真）は別プロジェクトへ分離済み。",
-            "dev.c6": "<b>設定の外部化</b>：プロバイダー・タイムアウト・予算・フォールバックチェーンはすべて設定で宣言し、ホットリロード対応。",
-            "dev.test": "テストの重点", "dev.testd": "協調オーケストレーション、記憶検索と重複除去、時間解析、プロバイダーアダプターとフォールバック、CSRF、パス安全性、Passkey、CLI 出力解析、クォータ検知など。",
-            "cta.t": "さっそく始めましょう", "cta.d": "ログインして、マルチエージェント協調・長期記憶・プロジェクトワークスペースを利用できます。"
-        },
-        ko: {
-            "meta.title": "AI Chat — 아키텍처와 설계",
-            "nav.arch": "아키텍처", "nav.agents": "멀티 에이전트", "nav.memory": "메모리", "nav.security": "보안", "nav.dev": "개발", "nav.login": "로그인 →",
-            "hero.t1": "여러 AI CLI를", "hero.t2": "검증 가능한 하나의 워크벤치로",
-            "hero.desc": "AI Chat는 셀프 호스팅 AI 워크벤치입니다. 여러 AI CLI와 로컬 모델을 통합하고, DAG 작업 그래프로 멀티 에이전트 협업을 구동하며, 하이브리드 검색 기반 장기 메모리로 사용자를 지속적으로 이해하고, 테스트 검증과 품질 게이트로 AI가 만든 코드가 \"나빠지지 않음\"을 보장합니다.",
-            "hero.login": "로그인하여 사용", "hero.arch": "아키텍처 보기",
-            "stat.providers": "AI 제공자 / 로컬 모델", "stat.endpoints": "Minimal API 엔드포인트 모듈", "stat.loc": "줄의 C# 비즈니스 코드", "stat.tests": "자동화 테스트 케이스",
-            "arch.title": "시스템 아키텍처", "arch.desc": "명확한 계층 구조: 진입점은 등록만, 로직은 엔드포인트와 서비스에, 실행 계층은 제공자와 분리.",
-            "arch.fe": "🌐 <b>프론트엔드</b><br><span class=\"opacity-60\">HTMX + Tailwind + DaisyUI · PWA · Web Push</span>",
-            "arch.rt": "⚡ <b>실시간 채널</b><br><span class=\"opacity-60\">SSE 스트리밍 · SignalR 푸시</span>",
-            "arch.mw": "🔐 <b>미들웨어</b><br><span class=\"opacity-60\">Cookie/Passkey 인증 · CSRF · 속도 제한</span>",
-            "arch.ep": "<b>Endpoints/</b> — Minimal API 정적 모듈 (Chat · Memory · Skill · Harness · Project · Todo · Notes · Files · Crew · Pulse …)<br><span class=\"opacity-60\">Program.cs는 서비스 등록과 <code class=\"k\">MapXxxEndpoints()</code>만 담당</span>",
-            "arch.ai": "🧠 <b>AiService</b><br><span class=\"opacity-60\">프롬프트 구성 · 스트리밍 응답</span>",
-            "arch.collab": "🤝 <b>Collaboration</b><br><span class=\"opacity-60\">DAG 오케스트레이션 · 품질 게이트</span>",
-            "arch.mem": "📚 <b>Memory</b><br><span class=\"opacity-60\">FTS5 + 벡터 · RRF 융합</span>",
-            "arch.harness": "🧪 <b>Harness</b><br><span class=\"opacity-60\">파이프라인 · 평가 · 패치 검증</span>",
-            "arch.exec": "<b>ResilientCliExecutor → CliExecutorService</b><br><span class=\"opacity-60\">IProviderAdapter 전략화 · 예열 프로세스 풀 · 동시성 게이트 · 무출력 워치독 · 자동 폴백</span>",
-            "arch.mcp": "MCP 플러그인 도구",
-            "arch.db": "🗄️ <b>EF Core + SQLite</b> <span class=\"opacity-60\">· 마이그레이션 자동 적용 · FTS5 trigram 인덱스 · 벡터 sidecar 캐시</span>",
-            "p.title": "설계 철학",
-            "p1.t": "제공자 독립성", "p1.d": "각 CLI의 실행 인자는 독립된 <code class=\"k\">IProviderAdapter</code>로 캡슐화되고, 인자 시퀀스는 골든 테스트로 바이트 단위까지 고정됩니다. 새 제공자는 어댑터 하나만 추가하면 되며 비즈니스 계층은 변경이 없습니다.",
-            "p2.t": "정규식이 아닌 능력 기반 격리", "p2.d": "모든 CLI 실행에 <code class=\"k\">ExecutionProfile</code>을 주입합니다. 관리자는 워크스페이스 쓰기 가능, 그 외 사용자는 강제 읽기 전용. 진정한 보안 경계는 우회 가능한 텍스트 필터가 아니라 실행 계층에 있습니다.",
-            "p3.t": "AI 산출물은 검증 가능해야 한다", "p3.d": "코드 변경은 공유 블랙보드에 들어가기 전에 테스트를 실행합니다. 변경 전 기준 실패를 기록하고 <b>새로운</b> 실패만 차단합니다. Reviewer의 <code class=\"k\">[QUALITY_OK]/[QUALITY_FAIL]</code> 게이트가 대상 수정을 이끕니다.",
-            "p4.t": "우아한 성능 저하", "p4.d": "할당량 소진, 빈 응답, 모델 거부, 장시간 무출력은 모두 실패로 감지되어 다음 모델이나 제공자로 자동 전환됩니다. 임베딩 서비스가 없으면 키워드 검색으로 자동 대체됩니다.",
-            "p5.t": "파일이 원본, DB는 미러", "p5.d": "장기 메모리는 Markdown 파일이 원본이고 DB는 검색용 미러이며, 시작 시 자동으로 대조합니다. 사용자는 자신의 메모리를 직접 읽고 편집할 수 있으며 사용자별로 엄격히 격리됩니다.",
-            "p6.t": "서버 렌더링 + 점진적 향상", "p6.d": "HTMX가 서버에서 생성한 HTML 조각을 교체하므로 무거운 SPA 빌드 체인이 필요 없습니다. 스트림은 SSE, Markdown은 프론트에서 렌더링하며 모든 서버 출력은 HTML 인코딩됩니다.",
-            "ag.title": "멀티 에이전트 협업", "ag.desc": "두 가지 모드: <b>Sequential</b> 순차 실행과 기본값인 <b>Hierarchical</b> 계층 오케스트레이션.",
-            "ag.orch": "🎯 <b>Orchestrator</b><br><span class=\"opacity-60\">의존성 있는 작업 그래프(DAG) 생성</span>",
-            "ag.execs": "⚙️ <b>Executors</b><br><span class=\"opacity-60\">의존성별 계층화, 같은 계층은 병렬<br>TaskBlackboard 공유</span>",
-            "ag.rev": "🔍 <b>Reviewer</b><br><span class=\"opacity-60\">품질 게이트 → 실패한 하위 작업만 수정</span>",
-            "ag.l1": "에이전트 선택 3단계 우선순위: 사용자 명시 선택 → 프로젝트 바인딩 에이전트 → 기본 파이프라인. 파일 시스템의 <code class=\"k\">SKILL.md</code>만으로 새 에이전트를 정의할 수 있습니다.",
-            "ag.l2": "재시도 횟수는 코드에 하드코딩하지 않고 단계별 <code class=\"k\">maxAttempts</code>와 <code class=\"k\">RetryOnQualityFail</code>로 선언적으로 제어합니다.",
-            "ag.l3": "각 단계가 끝날 때마다 SSE로 중간 결과를 전송(<code class=\"k\">step-complete</code> / <code class=\"k\">final</code> / <code class=\"k\">done</code>)하여 협업 과정을 실시간으로 보여줍니다.",
-            "ag.l4": "Multi-AI Council: 여러 제공자가 같은 질문에 독립적으로 답하고 서로 교차 검토합니다.",
-            "mem.title": "장기 메모리와 검색", "mem.desc": "AI가 \"당신이 누구이고, 무엇을 하고 있으며, 무엇을 선호하는지\" 기억하고 적절한 순간에 떠올립니다.",
-            "mem.h1": "하이브리드 검색 파이프라인",
-            "mem.s1": "SQLite FTS5(trigram 토크나이저, CJK 자동 3-gram 분할)로 후보 회수",
-            "mem.s2": "다중 신호 재순위: 키워드, 시간 감쇠, 사용 빈도",
-            "mem.s3": "선택적 벡터 채널(OpenAI 호환 embeddings, 로컬 다국어 모델)",
-            "mem.s4": "시간 표현 파싱(\"지난주\", \"2026-10\")으로 시간 채널 생성",
-            "mem.s5": "다채널 <b>RRF 융합</b> → 문자 trigram Jaccard 중복 제거 → Top-K 주입",
-            "mem.h2": "메모리 생명주기",
-            "mem.c1": "<b>자동 축적</b>: 매 대화 후 비동기로 사실을 추출하며, 유사 중복은 덮어쓰지 않고 병합",
-            "mem.c2": "<b>구조화된 메타데이터</b>: 사실 유형(world / experience / preference / opinion), 발생 날짜, 근거 횟수",
-            "mem.c3": "<b>컨텍스트 압축</b>: 긴 대화를 제공자별 예산에 맞춰 인수인계 메모(목표 / 제약 / 결정 / 미결)로 압축",
-            "mem.c4": "<b>스킬 주입</b>: 트리거 키워드(ASCII 단어 경계, CJK 부분 일치)로 스킬 프롬프트를 동적으로 장착",
-            "h.title": "Harness: 평가 가능한 AI 파이프라인", "h.desc": "파이프라인, 프롬프트, 출력 스키마, 정책을 모두 선언적으로 관리하며 핫 리로드를 지원합니다.",
-            "h1.t": "📐 선언적 파이프라인", "h1.d": "JSON으로 단계·재시도·게이트 정의, Markdown 프롬프트 템플릿, JSON Schema로 출력 검증.",
-            "h2.t": "📊 자동 평가", "h2.d": "정확성 / 안전성 / 형식 / 유용성 4가지 기준으로 AI가 채점하며, 쌍대 비교와 평가자 보정을 지원합니다.",
-            "h3.t": "🧪 패치 검증", "h3.d": "dotnet / cargo / go / npm / pytest 테스트 러너를 자동 감지하고 새로운 실패만 차단합니다.",
-            "h4.d": "백그라운드에서 프로젝트의 증분 커밋을 주기적으로 스캔하여 분석과 개선 제안을 능동적으로 제공합니다.",
-            "ex.title": "실행 계층 엔지니어링", "ex.q": "문제", "ex.a": "해결책",
-            "ex.q1": "CLI 콜드 스타트가 느림(Node 런타임 초기화)", "ex.a1": "예열 프로세스 풀: 현재 요청 처리 중 다음 프로세스를 비동기로 기동, 제공자/디렉터리/출력 형식별로 풀 관리",
-            "ex.q2": "백그라운드 작업이 대화형 요청을 잠식", "ex.a2": "전역 동시성 게이트 + 백그라운드 전용 상한, <code class=\"k\">AsyncLocal</code>로 워크로드 유형 표시",
-            "ex.q3": "CLI 무응답 정지", "ex.a3": "제공자별 첫 출력 워치독, 시간 초과 시 종료하고 폴백",
-            "ex.q4": "장시간 작업의 시간 초과 오판", "ex.a4": "총 시간이 아닌 \"비활동\" 기반 타임아웃, 채팅과 에이전트 모드 별도 설정",
-            "ex.q5": "모델 할당량 소진", "ex.a5": "사용 가능 모델 목록을 실시간 조회, 속도 제한 감지 시 리셋 시각까지 제외하고 예비 모델로 전환",
-            "ex.q6": "제공자마다 다른 출력 형식", "ex.a6": "출력 파서를 전략화하여 스트리밍 증분을 통일된 SSE 이벤트로 정규화",
-            "sec.title": "보안 설계",
-            "sec1.t": "인증", "sec1.d": "Cookie 세션 + BCrypt 해시, Passkey(WebAuthn) 비밀번호 없는 로그인 지원.",
-            "sec2.d": "미들웨어가 모든 쓰기 요청에서 Origin/Referer와 Host 일치를 검증하며, Enforce / LogOnly / Off 세 가지 모드를 지원합니다.",
-            "sec3.t": "실행 격리", "sec3.d": "역할별 실행 프로필을 주입하여 비관리자는 항상 읽기 전용이며, 파일 접근은 안전한 경로 해석기를 거쳐 디렉터리 탐색을 방지합니다.",
-            "sec4.t": "멀티 테넌트 메모리 격리", "sec4.d": "메모리는 사용자별 디렉터리에 저장·검색되며, 프롬프트에서 사용자 간 접근을 명시적으로 금지합니다.",
-            "sec5.t": "속도 제한", "sec5.d": "리버스 프록시 헤더를 해석한 실제 클라이언트 IP 기반 속도 제한.",
-            "sec6.t": "비밀 관리", "sec6.d": "자격 증명은 환경 변수 / 배포 설정으로만 주입하고 저장소에 포함하지 않으며, 운영 DB는 저장소 밖에 둡니다.",
-            "dev.title": "개발 안내", "dev.stack": "기술 스택", "dev.local": "로컬 개발", "dev.migcomment": "# 모델 변경 후 마이그레이션 추가 (시작 시 자동 적용)",
-            "dev.conv": "엔지니어링 규칙",
-            "dev.c1": "<b>스키마 변경은 EF Migrations로만</b> — DB 삭제나 수동 테이블 수정 금지.",
-            "dev.c2": "<b>어댑터 골든 테스트</b>: CLI 인자를 바꿀 때는 테스트도 의도적으로 함께 갱신.",
-            "dev.c3": "<b>백그라운드 CLI 호출</b>은 백그라운드 워크로드를 선언하고 별도 동시성 할당량을 사용.",
-            "dev.c4": "<b>정적 리소스 버전 관리</b>: JS/CSS 참조에 콘텐츠 해시 파라미터를 붙여 캐시를 정확히 무효화.",
-            "dev.c5": "<b>모듈 분리</b>: 비핵심 기능(거래, 단어장, 강좌, 자산, 사진)은 별도 프로젝트로 분리 완료.",
-            "dev.c6": "<b>설정 외부화</b>: 제공자, 타임아웃, 예산, 폴백 체인을 모두 설정에서 선언하며 핫 리로드 지원.",
-            "dev.test": "테스트 중점", "dev.testd": "협업 오케스트레이션, 메모리 검색과 중복 제거, 시간 파싱, 제공자 어댑터와 폴백, CSRF, 경로 안전성, Passkey, CLI 출력 파싱, 할당량 감지 등.",
-            "cta.t": "시작할 준비가 되셨나요?", "cta.d": "로그인하여 멀티 에이전트 협업, 장기 메모리, 프로젝트 워크스페이스를 이용하세요."
-        }
-    };
-    var HTML_LANG = { zh: 'zh-CN', ja: 'ja', ko: 'ko', en: 'en' };
+ "zh": {
+  "meta.title": "AI Chat — 无需 SSH 使用 VPS 上的多个 AI CLI",
+  "nav.arch": "架构",
+  "nav.prov": "提供商",
+  "nav.feat": "功能",
+  "nav.vps": "VPS 玩法",
+  "nav.tradeoff": "优劣势",
+  "stat.0": "AI 提供商（CLI / API / 本地）",
+  "stat.1": "无需 SSH",
+  "stat.2": "界面语言（日中韩英）",
+  "stat.3": "自动化测试",
+  "arch.title": "系统架构",
+  "arch.desc": "手机、电脑浏览器只走 HTTPS 就能操作 VPS 上的 AI，不需要 SSH。",
+  "arch.c1": "📱 <b>手机 (PWA)</b><br><span class=\"opacity-60\">Passkey · Web Push</span>",
+  "arch.c2": "💻 <b>电脑浏览器</b><br><span class=\"opacity-60\">多会话 · 文件管理</span>",
+  "arch.c3": "📧 <b>邮件</b><br><span class=\"opacity-60\">VPS 监控与备份通知</span>",
+  "arch.gw": "<b>VPS · Caddy → ASP.NET Core 10 Minimal API</b><br><span class=\"opacity-60\">Cookie+BCrypt / Passkey / Origin CSRF / ExecutionProfile（仅管理员可写）</span>",
+  "arch.s1": "💬 <b>聊天</b><br><span class=\"opacity-60\">SSE · 后台任务</span>",
+  "arch.s2": "🧠 <b>长期记忆</b><br><span class=\"opacity-60\">Markdown + FTS5 + 向量</span>",
+  "arch.s3": "✅ <b>待办 · 笔记</b><br><span class=\"opacity-60\">提醒 → Web Push</span>",
+  "arch.s4": "📁 <b>工作区</b><br><span class=\"opacity-60\">项目 · 允许目录</span>",
+  "arch.exec": "<b>ResilientCliExecutor → CliExecutorService</b><br><span class=\"opacity-60\">IProviderAdapter · 预热进程池 · 并发闸门 · 无输出看门狗 · 自动降级</span>",
+  "arch.oc": "OpenCode CLI（免费模型）",
+  "arch.db": "🗄️ <b>EF Core + SQLite</b> <span class='opacity-60'>· 迁移自动应用 · FTS5 trigram · 向量 sidecar</span>",
+  "arch.port": "虽然用 .NET 实现，但结构就是「Web 网关 + 子进程 + SSE + SQLite」，很容易移植到 Go / Node.js / Python / Rust 等语言。",
+  "prov.title": "支持的提供商与接入方式",
+  "prov.desc": "CLI 以子进程调用，OpenAI 兼容 API 则直接 HTTP 请求。每个会话都可单独切换。",
+  "prov.h1": "提供商",
+  "prov.h2": "接入方式",
+  "prov.h3": "说明",
+  "pv1.c": "CLI 子进程",
+  "pv1.n": "默认提供商；额度用尽时自动换模型重试",
+  "pv2.c": "CLI 子进程",
+  "pv2.n": "预热进程池缩短启动等待",
+  "pv3.c": "CLI 子进程",
+  "pv3.n": "使用订阅额度",
+  "pv4.c": "CLI 子进程",
+  "pv4.n": "<b>免费模型</b>（DeepSeek V4.1 Flash Free、GLM、MiMo 等），零 API 费用",
+  "pv5.c": "CLI 子进程",
+  "pv5.n": "官方 DeepSeek Harness 的 headless 模式",
+  "pv6.c": "HTTP 直连（SSE）",
+  "pv6.n": "OpenAI 兼容，支持思考模式",
+  "pv7.c": "HTTP 直连（本地）",
+  "pv7.n": "完全本地，无额外费用",
+  "prov.ds": "<b>DeepSeek 有三种用法</b>：① <b>dsh</b>（官方 CLI）② <b>DeepSeek API</b>（HTTP 直连）③ <b>OpenCode 里的免费模型</b>。①②需要 API Key，③用免费额度。失败或额度耗尽时按 <code class=\"k\">dsh → deepseek → claude → codex</code> 自动降级。",
+  "feat.title": "主要功能",
+  "feat.desc": "日常使用所需的功能，都装在一台 VPS 和一个 SQLite 里。",
+  "f1.t": "多会话",
+  "f1.d": "每个会话单独选 CLI 和模型；关掉页面也会在服务器端跑完，完成后 Web Push 通知。",
+  "f2.t": "长期记忆",
+  "f2.d": "Markdown 为正本、数据库为检索镜像；FTS5 + 向量 RRF 融合，支持时间表达；对话后自动提取事实并合并重复。",
+  "f3.t": "对话压缩",
+  "f3.d": "长对话压缩成「目标 / 约束 / 决定 / 现状 / 待办」交接备忘，按提供商控制上下文预算。",
+  "f4.t": "助手操作",
+  "f4.d": "AI 回复中直接创建待办、保存笔记和记忆；带截止时间的待办会提醒。",
+  "f5.t": "工作区",
+  "f5.d": "按项目指定工作目录；限制在允许目录内的 Web 文件管理器；附件。",
+  "f6.t": "认证与安全",
+  "f6.d": "Cookie + BCrypt、Passkey、基于 Origin 的 CSRF 防护；每次 CLI 执行注入 ExecutionProfile，非管理员只读。",
+  "feat.notify": "🔔 <b>通知</b>：应用内为 <b>Web Push</b>（回复完成、待办提醒），VPS 监控与备份走<b>邮件</b>。目前还没有对接 Slack / LINE / Telegram 等 SNS。",
+  "vps.title": "部署在 VPS 上带来的可能",
+  "vps.desc": "因为常驻在自己的 VPS 上，它不只是一个聊天界面。",
+  "v1.t": "专属个人助手",
+  "v1.d": "自建类似 OpenAI dots、Meta Muse 那样记得你、随时可唤起的助手：记忆、待办、笔记、提醒、Web Push 一应俱全，数据全部留在自己的 VPS 上。",
+  "v2.t": "让 AI 开发、部署、上线并维护你的站点和服务",
+  "v2.d": "VPS 上的 CLI 能直接操作仓库、构建、systemd 和 Caddy，在手机上下指令就能让 AI 完成开发、测试、部署、上线和维护。监控发现异常会发邮件，再直接让 AI 修复。",
+  "v.f1": "📱 手机下指令",
+  "v.f2": "🤖 AI CLI 写代码",
+  "v.f3": "🧪 构建 · 测试",
+  "v.f4": "🚀 systemd + Caddy 部署",
+  "v.f5": "🌐 上线 → 监控 → 邮件 → AI 修复",
+  "v.note": "包括本站在内，同一台 VPS 上的多个 Web 应用和服务都是按这个流程开发和运维的。",
+  "tr.title": "优势与劣势",
+  "tr.desc": "这是面向个人和小团队、有所取舍的设计。",
+  "tr.pt": "✅ 优势",
+  "tr.p1": "订阅 CLI 额度、OpenCode 免费模型、本地模型组合使用，压低 API 费用",
+  "tr.p2": "无需 SSH，手机或电脑浏览器即可完成",
+  "tr.p3": "不被单一厂商锁定，故障或额度用尽时自动降级",
+  "tr.p4": "CLI 直接操作 VPS 上的代码和工具，能承担开发、部署、运维",
+  "tr.p5": "数据全在自己的 SQLite 里，小配置 VPS 也能跑",
+  "tr.ct": "⚠️ 劣势",
+  "tr.c1": "每次请求都启动进程，首次响应慢几秒（预热可部分缓解）",
+  "tr.c2": "需要跟进上游 CLI 参数和输出格式的变化",
+  "tr.c3": "依赖个人 CLI 额度，不适合大规模商用多租户",
+  "tr.c4": "在 VPS 上执行 CLI，认证和权限配置出错影响很大",
+  "tr.c5": "通知只有 Web Push 和邮件，还没有 SNS 对接",
+  "cta.t": "开始使用",
+  "cta.d": "登录直接使用，或者拿走源码部署到自己的 VPS。",
+  "cta.login": "登录",
+  "cta.doc": "阅读设计笔记",
+  "nav.login": "登录 →",
+  "hero.t1": "VPS 上的多个 AI CLI",
+  "hero.t2": "无需 SSH，随时随地使用",
+  "hero.desc": "AI Chat 是一个自托管 AI 工作台：在一个界面里切换 Antigravity、Claude Code、Codex、Copilot、OpenCode、DeepSeek 和本地模型，在 Web、手机、电脑上都能用。用 CLI 额度和免费模型代替按量计费的 API 来省钱；部署在自己的 VPS 上，既是个人助手，也是让 AI 开发、运维站点和服务的平台。",
+  "hero.login": "登录使用",
+  "hero.doc": "设计笔记"
+ },
+ "ko": {
+  "meta.title": "AI Chat — SSH 없이 VPS의 여러 AI CLI를",
+  "nav.arch": "아키텍처",
+  "nav.prov": "프로바이더",
+  "nav.feat": "기능",
+  "nav.vps": "VPS 활용",
+  "nav.tradeoff": "장단점",
+  "stat.0": "AI 프로바이더 (CLI / API / 로컬)",
+  "stat.1": "SSH 불필요",
+  "stat.2": "UI 언어 (일·중·한·영)",
+  "stat.3": "자동 테스트",
+  "arch.title": "시스템 구성",
+  "arch.desc": "스마트폰·PC 브라우저에서 HTTPS만으로 VPS의 AI를 조작합니다. SSH는 쓰지 않습니다.",
+  "arch.c1": "📱 <b>스마트폰 (PWA)</b><br><span class=\"opacity-60\">Passkey · Web Push</span>",
+  "arch.c2": "💻 <b>PC 브라우저</b><br><span class=\"opacity-60\">멀티 세션 · 파일 관리</span>",
+  "arch.c3": "📧 <b>이메일</b><br><span class=\"opacity-60\">VPS 모니터링·백업 알림</span>",
+  "arch.gw": "<b>VPS · Caddy → ASP.NET Core 10 Minimal API</b><br><span class=\"opacity-60\">Cookie+BCrypt / Passkey / Origin CSRF / ExecutionProfile (관리자만 쓰기 가능)</span>",
+  "arch.s1": "💬 <b>채팅</b><br><span class=\"opacity-60\">SSE · 백그라운드 작업</span>",
+  "arch.s2": "🧠 <b>장기 기억</b><br><span class=\"opacity-60\">Markdown + FTS5 + 벡터</span>",
+  "arch.s3": "✅ <b>할 일·메모</b><br><span class=\"opacity-60\">리마인더 → Web Push</span>",
+  "arch.s4": "📁 <b>워크스페이스</b><br><span class=\"opacity-60\">프로젝트 · 허용 루트</span>",
+  "arch.exec": "<b>ResilientCliExecutor → CliExecutorService</b><br><span class=\"opacity-60\">IProviderAdapter · 예열 풀 · 동시 실행 슬롯 · 무출력 워치독 · 자동 폴백</span>",
+  "arch.oc": "OpenCode CLI (무료 모델)",
+  "arch.db": "🗄️ <b>EF Core + SQLite</b> <span class='opacity-60'>· 마이그레이션 자동 적용 · FTS5 trigram · 벡터 sidecar</span>",
+  "arch.port": ".NET으로 구현했지만 구조가 「웹 게이트웨이 + 자식 프로세스 + SSE + SQLite」로 단순해 Go / Node.js / Python / Rust 등으로 이식하기 쉽습니다.",
+  "prov.title": "지원 프로바이더와 연결 방식",
+  "prov.desc": "CLI는 서브프로세스로, OpenAI 호환 API는 HTTP로 직접 호출합니다. 세션마다 전환할 수 있습니다.",
+  "prov.h1": "프로바이더",
+  "prov.h2": "연결 방식",
+  "prov.h3": "비고",
+  "pv1.c": "CLI 서브프로세스",
+  "pv1.n": "기본값. 한도 소진 시 다른 모델로 자동 재시도",
+  "pv2.c": "CLI 서브프로세스",
+  "pv2.n": "예열 풀로 시작 대기 단축",
+  "pv3.c": "CLI 서브프로세스",
+  "pv3.n": "구독 한도 사용",
+  "pv4.c": "CLI 서브프로세스",
+  "pv4.n": "<b>무료 모델</b>(DeepSeek V4.1 Flash Free·GLM·MiMo 등)로 API 비용 0",
+  "pv5.c": "CLI 서브프로세스",
+  "pv5.n": "공식 DeepSeek Harness의 headless 모드",
+  "pv6.c": "HTTP 직결 (SSE)",
+  "pv6.n": "OpenAI 호환·사고 모드 지원",
+  "pv7.c": "HTTP 직결 (로컬)",
+  "pv7.n": "완전 로컬·추가 비용 없음",
+  "prov.ds": "<b>DeepSeek는 세 가지 방식</b>: ① <b>dsh</b>(공식 CLI) ② <b>DeepSeek API</b>(HTTP 직결) ③ <b>OpenCode의 무료 모델</b>. ①②는 API 키가 필요하고 ③은 무료 한도로 동작합니다. 실패·한도 소진 시 <code class=\"k\">dsh → deepseek → claude → codex</code> 순으로 자동 폴백.",
+  "feat.title": "주요 기능",
+  "feat.desc": "매일 쓰기 위한 기능을 VPS 한 대와 SQLite에 담았습니다.",
+  "f1.t": "멀티 세션",
+  "f1.d": "세션마다 CLI와 모델을 선택. 화면을 닫아도 서버에서 끝까지 실행하고 완료를 Web Push로 알림.",
+  "f2.t": "장기 기억",
+  "f2.d": "Markdown이 원본, DB는 검색 미러. FTS5 + 벡터를 RRF로 융합하고 시간 표현도 해석. 대화 후 사실 자동 추출·중복 병합.",
+  "f3.t": "대화 압축",
+  "f3.d": "긴 대화를 「목표·제약·결정·현재 상태·남은 과제」 인수인계 메모로 요약해 프로바이더별 컨텍스트 예산에 맞춤.",
+  "f4.t": "비서 기능",
+  "f4.d": "AI 응답에서 할 일 생성·메모 저장·기억 저장을 실행. 기한 있는 할 일은 리마인더로 알림.",
+  "f5.t": "워크스페이스",
+  "f5.d": "프로젝트별 작업 디렉터리, 허용 루트로 제한된 웹 파일 관리자, 첨부 파일.",
+  "f6.t": "인증과 보안",
+  "f6.d": "Cookie + BCrypt, Passkey, Origin 기반 CSRF 방어. 모든 CLI 실행에 ExecutionProfile을 주입해 관리자 외에는 읽기 전용.",
+  "feat.notify": "🔔 <b>알림</b>: 앱은 <b>Web Push</b>(응답 완료·리마인더), VPS 모니터링·백업은 <b>이메일</b>. Slack / LINE / Telegram 등 SNS 연동은 아직 미지원입니다.",
+  "vps.title": "VPS에서 돌리기에 가능한 것",
+  "vps.desc": "내 VPS에서 상시 동작하므로 채팅 화면 이상으로 쓸 수 있습니다.",
+  "v1.t": "나만의 개인 비서",
+  "v1.d": "OpenAI의 dots나 Meta의 Muse처럼 나를 기억하고 언제든 부를 수 있는 비서를 직접. 기억·할 일·메모·리마인더·Web Push를 갖추고 데이터는 모두 내 VPS에 남습니다.",
+  "v2.t": "사이트·앱·서비스를 AI가 개발부터 운영까지",
+  "v2.d": "VPS의 CLI는 저장소·빌드·systemd·Caddy를 직접 다룰 수 있어, 스마트폰으로 지시만 하면 개발·테스트·배포·공개·유지보수까지 맡길 수 있습니다. 모니터링에서 이상이 생기면 이메일로 알리고 그대로 AI에 수정을 요청.",
+  "v.f1": "📱 스마트폰으로 지시",
+  "v.f2": "🤖 AI CLI가 코드 작성",
+  "v.f3": "🧪 빌드·테스트",
+  "v.f4": "🚀 systemd + Caddy로 배포",
+  "v.f5": "🌐 공개 → 모니터링 → 이메일 → AI가 수정",
+  "v.note": "이 사이트를 포함해 같은 VPS의 여러 웹 앱·서비스가 이 흐름으로 개발·운영되고 있습니다.",
+  "tr.title": "장점과 단점",
+  "tr.desc": "개인·소규모 팀을 위한 의도적인 설계입니다.",
+  "tr.pt": "✅ 장점",
+  "tr.p1": "구독 CLI 한도·OpenCode 무료 모델·로컬 모델로 API 비용 절감",
+  "tr.p2": "SSH 불필요. 스마트폰·PC 브라우저만으로 완결",
+  "tr.p3": "단일 벤더에 묶이지 않고 장애·한도 소진 시 자동 폴백",
+  "tr.p4": "CLI가 VPS의 코드와 도구를 직접 다뤄 개발·배포·운영까지 담당",
+  "tr.p5": "데이터는 모두 내 SQLite에. 작은 VPS에서도 동작",
+  "tr.ct": "⚠️ 단점",
+  "tr.c1": "요청마다 프로세스를 띄워 첫 응답이 몇 초 늦음(예열로 일부 완화)",
+  "tr.c2": "상위 CLI의 인자·출력 형식 변경을 따라가야 함",
+  "tr.c3": "개인용 CLI 한도에 의존해 대규모 상용 멀티테넌트에는 부적합",
+  "tr.c4": "VPS에서 CLI를 실행하므로 인증·권한 설정 실수의 영향이 큼",
+  "tr.c5": "알림은 Web Push와 이메일뿐, SNS 연동은 아직 없음",
+  "cta.t": "바로 시작하기",
+  "cta.d": "로그인해서 쓰거나 소스를 받아 내 VPS에 배포할 수 있습니다.",
+  "cta.login": "로그인",
+  "cta.doc": "설계 노트 읽기",
+  "nav.login": "로그인 →",
+  "hero.t1": "VPS의 여러 AI CLI를",
+  "hero.t2": "SSH 없이, 어디서든",
+  "hero.desc": "AI Chat은 셀프 호스팅 AI 허브입니다. Antigravity·Claude Code·Codex·Copilot·OpenCode·DeepSeek·로컬 모델을 한 화면에서 전환하며 웹·스마트폰·PC에서 사용합니다. 종량제 API 대신 CLI 한도와 무료 모델로 비용을 줄이고, 내 VPS에서 개인 비서로도, 사이트와 서비스를 AI가 개발·운영하는 기반으로도 쓸 수 있습니다.",
+  "hero.login": "로그인해서 사용",
+  "hero.doc": "설계 노트"
+ },
+ "en": {
+  "meta.title": "AI Chat — Your VPS's AI CLIs, without SSH",
+  "nav.arch": "Architecture",
+  "nav.prov": "Providers",
+  "nav.feat": "Features",
+  "nav.vps": "On a VPS",
+  "nav.tradeoff": "Trade-offs",
+  "stat.0": "AI providers (CLI / API / local)",
+  "stat.1": "SSH sessions needed",
+  "stat.2": "UI languages (ja/zh/ko/en)",
+  "stat.3": "automated tests",
+  "arch.title": "Architecture",
+  "arch.desc": "Phone and PC browsers drive the AI on your VPS over plain HTTPS. No SSH involved.",
+  "arch.c1": "📱 <b>Phone (PWA)</b><br><span class=\"opacity-60\">Passkey · Web Push</span>",
+  "arch.c2": "💻 <b>PC browser</b><br><span class=\"opacity-60\">Multiple sessions · File manager</span>",
+  "arch.c3": "📧 <b>Email</b><br><span class=\"opacity-60\">VPS monitoring & backup alerts</span>",
+  "arch.gw": "<b>VPS · Caddy → ASP.NET Core 10 Minimal API</b><br><span class=\"opacity-60\">Cookie+BCrypt / Passkey / Origin CSRF / ExecutionProfile (write access for admins only)</span>",
+  "arch.s1": "💬 <b>Chat</b><br><span class=\"opacity-60\">SSE · background jobs</span>",
+  "arch.s2": "🧠 <b>Memory</b><br><span class=\"opacity-60\">Markdown + FTS5 + vectors</span>",
+  "arch.s3": "✅ <b>To-dos · notes</b><br><span class=\"opacity-60\">Reminders → Web Push</span>",
+  "arch.s4": "📁 <b>Workspace</b><br><span class=\"opacity-60\">Projects · allowed roots</span>",
+  "arch.exec": "<b>ResilientCliExecutor → CliExecutorService</b><br><span class=\"opacity-60\">IProviderAdapter · warm pool · concurrency slots · no-output watchdog · automatic fallback</span>",
+  "arch.oc": "OpenCode CLI (free models)",
+  "arch.db": "🗄️ <b>EF Core + SQLite</b> <span class='opacity-60'>· auto-applied migrations · FTS5 trigram · vector sidecar</span>",
+  "arch.port": "It's written in .NET, but the shape (web gateway + child processes + SSE + SQLite) is simple enough to port to Go, Node.js, Python, Rust and others.",
+  "prov.title": "Providers & how they connect",
+  "prov.desc": "CLIs run as subprocesses; OpenAI-compatible APIs are called over HTTP. Switch per session.",
+  "prov.h1": "Provider",
+  "prov.h2": "Connection",
+  "prov.h3": "Notes",
+  "pv1.c": "CLI subprocess",
+  "pv1.n": "Default. Retries on another model when quota runs out",
+  "pv2.c": "CLI subprocess",
+  "pv2.n": "Warm pool cuts startup wait",
+  "pv3.c": "CLI subprocess",
+  "pv3.n": "Uses subscription quota",
+  "pv4.c": "CLI subprocess",
+  "pv4.n": "<b>Free models</b> (DeepSeek V4.1 Flash Free, GLM, MiMo, …): zero API cost",
+  "pv5.c": "CLI subprocess",
+  "pv5.n": "Headless mode of the official DeepSeek Harness",
+  "pv6.c": "Direct HTTP (SSE)",
+  "pv6.n": "OpenAI-compatible, thinking mode",
+  "pv7.c": "Direct HTTP (local)",
+  "pv7.n": "Fully local, no extra cost",
+  "prov.ds": "<b>Three ways to use DeepSeek</b>: ① <b>dsh</b> (official CLI), ② the <b>DeepSeek API</b> (direct HTTP), ③ <b>OpenCode's free model</b>. ① and ② need an API key; ③ runs on the free tier. On failure or quota exhaustion it falls back along <code class=\"k\">dsh → deepseek → claude → codex</code>.",
+  "feat.title": "Features",
+  "feat.desc": "Everything needed for daily use, in one VPS and one SQLite file.",
+  "f1.t": "Multiple sessions",
+  "f1.d": "Pick a CLI and model per session. Jobs finish on the server even after you close the page, then Web Push tells you.",
+  "f2.t": "Long-term memory",
+  "f2.d": "Markdown files are the source of truth, the DB a search mirror. FTS5 + vectors fused with RRF, time expressions understood, facts auto-extracted and deduplicated.",
+  "f3.t": "Compaction",
+  "f3.d": "Long chats become a handover note (goal, constraints, decisions, state, open items) sized to each provider's budget.",
+  "f4.t": "Assistant actions",
+  "f4.d": "Replies can create to-dos, save notes and memories. To-dos with due dates become reminders.",
+  "f5.t": "Workspace",
+  "f5.d": "Per-project working directories, a web file manager limited to allowed roots, attachments.",
+  "f6.t": "Auth & security",
+  "f6.d": "Cookie + BCrypt, Passkeys, Origin-based CSRF protection. Every CLI run gets an ExecutionProfile; non-admins are read-only.",
+  "feat.notify": "🔔 <b>Notifications</b>: the app uses <b>Web Push</b> (reply finished, reminders); VPS monitoring and backups use <b>email</b>. No SNS integration (Slack / LINE / Telegram, etc.) yet.",
+  "vps.title": "What running on a VPS enables",
+  "vps.desc": "Because it runs on your own VPS around the clock, it's more than a chat window.",
+  "v1.t": "Your own personal assistant",
+  "v1.d": "Run an assistant like OpenAI's dots or Meta's Muse yourself: it remembers you and is always reachable. Memory, to-dos, notes, reminders and Web Push included; all data stays on your VPS.",
+  "v2.t": "AI builds and runs your sites, apps and services",
+  "v2.d": "CLIs on the VPS work directly with repos, builds, systemd and Caddy, so instructions from your phone are enough for the AI to develop, test, deploy, launch and maintain. When monitoring spots trouble, an email arrives and the fix goes to the AI.",
+  "v.f1": "📱 Instruct from phone",
+  "v.f2": "🤖 AI CLI writes code",
+  "v.f3": "🧪 Build · test",
+  "v.f4": "🚀 Deploy via systemd + Caddy",
+  "v.f5": "🌐 Live → monitor → email → AI fixes",
+  "v.note": "Several web apps and services on this same VPS, including this site, are built and run this way.",
+  "tr.title": "Pros and cons",
+  "tr.desc": "A deliberately scoped design for individuals and small teams.",
+  "tr.pt": "✅ Pros",
+  "tr.p1": "Subscription CLI quota, OpenCode free models and local models keep API spend low",
+  "tr.p2": "No SSH; a phone or PC browser is enough",
+  "tr.p3": "No single-vendor lock-in; automatic fallback on failures or quota limits",
+  "tr.p4": "CLIs touch the VPS's code and tools directly and can handle dev, deploy and ops",
+  "tr.p5": "All data in your own SQLite; runs on a small VPS",
+  "tr.ct": "⚠️ Cons",
+  "tr.c1": "A process per request makes the first response a few seconds slower (warm pool helps)",
+  "tr.c2": "Upstream CLI flag / output changes must be tracked",
+  "tr.c3": "Relies on personal CLI quotas; not for large commercial multi-tenancy",
+  "tr.c4": "Running CLIs on the VPS means auth or permission mistakes have a large blast radius",
+  "tr.c5": "Notifications are Web Push and email only; no SNS integration yet",
+  "cta.t": "Get started",
+  "cta.d": "Sign in to use it, or grab the source and deploy it on your own VPS.",
+  "cta.login": "Sign in",
+  "cta.doc": "Read the design notes",
+  "nav.login": "Login →",
+  "hero.t1": "All the AI CLIs on your VPS,",
+  "hero.t2": "without SSH, from anywhere",
+  "hero.desc": "AI Chat is a self-hosted AI hub. Switch between Antigravity, Claude Code, Codex, Copilot, OpenCode, DeepSeek and local models in one UI, from web, phone or PC. Using CLI quotas and free models instead of pay-per-token APIs keeps costs down, and on your own VPS it doubles as a personal assistant and a platform where AI builds and runs your sites and services.",
+  "hero.login": "Sign in",
+  "hero.doc": "Design notes"
+ }
+};
+    var HTML_LANG = { ja: 'ja', zh: 'zh-CN', ko: 'ko', en: 'en' };
+    var VALID = ['ja', 'zh', 'ko', 'en'];
     var nodes = document.querySelectorAll('[data-i18n]');
-    var zh = { "meta.title": document.title };
-    nodes.forEach(function (el) { zh[el.getAttribute('data-i18n')] = el.innerHTML; });
-    I18N.zh = zh;
+    var ja = { "meta.title": document.title };
+    nodes.forEach(function (el) { ja[el.getAttribute('data-i18n')] = el.innerHTML; });
+    I18N.ja = ja;
 
     function detect() {
-        var saved = localStorage.getItem('lang'); // 与应用内语言设置共用
-        if (saved && I18N[saved]) return saved;
-        var n = (navigator.language || 'en').toLowerCase();
-        if (n.indexOf('zh') === 0) return 'zh';
-        if (n.indexOf('ja') === 0) return 'ja';
-        if (n.indexOf('ko') === 0) return 'ko';
-        return 'en';
+        var q = new URLSearchParams(location.search).get('lang');
+        if (VALID.indexOf(q) >= 0) return q;
+        var saved = null;
+        try { saved = localStorage.getItem('lang'); } catch (_) {} // アプリ内の言語設定と共用
+        if (VALID.indexOf(saved) >= 0) return saved;
+        return 'ja'; // 既定は日本語
     }
     function apply(lang) {
-        var d = I18N[lang] || I18N.zh;
+        var d = I18N[lang] || I18N.ja;
         nodes.forEach(function (el) {
             var v = d[el.getAttribute('data-i18n')];
             if (v !== undefined) el.innerHTML = v;
         });
         document.title = d["meta.title"];
-        document.documentElement.lang = HTML_LANG[lang];
+        document.documentElement.lang = HTML_LANG[lang] || 'ja';
         document.getElementById('langSel').value = lang;
     }
     var sel = document.getElementById('langSel');
-    sel.addEventListener('change', function () { localStorage.setItem('lang', sel.value); apply(sel.value); });
+    sel.addEventListener('change', function () { try { localStorage.setItem('lang', sel.value); } catch (_) {} apply(sel.value); });
     apply(detect());
 
     var btn = document.getElementById('themeBtn');
