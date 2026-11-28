@@ -1,0 +1,30 @@
+        #notes-slide-list, #notes-slide-editor { transition: transform 0.4s cubic-bezier(0.25, 0.1, 0.25, 1); will-change: transform; }
+
+        #mermaid-graph svg {
+            width: 100% !important;
+            height: 100% !important;
+            display: block;
+            margin: 0 auto;
+        }
+        #mermaid-graph .node rect,
+        #mermaid-graph .node circle,
+        #mermaid-graph .node polygon,
+        #mermaid-graph .node ellipse {
+            transition: all 0.2s ease;
+            stroke-width: 2px;
+        }
+        #mermaid-graph .node:active rect,
+        #mermaid-graph .node:active circle,
+        #mermaid-graph .node:active polygon,
+        #mermaid-graph .node:active ellipse {
+            filter: brightness(0.9);
+            transform: scale(0.98);
+        }
+        #mermaid-graph .node .label {
+            font-weight: 800 !important;
+            font-size: 15px !important;
+            fill: currentColor !important;
+        }
+        #mermaid-graph .edgePath path {
+            stroke-width: 2.5px !important;
+        }

@@ -1,0 +1,74 @@
+<footer id="global-footer" class="fixed bottom-16 md:bottom-0 left-0 right-0 md:left-[260px] p-2 md:p-4 bg-gradient-to-t from-base-100 via-base-100 to-transparent z-[100] pointer-events-none" style="display:none">
+    <div id="footer-inner-container" class="max-w-3xl mx-auto relative pointer-events-auto transition-all duration-300">
+        <div id="bg-jobs-bar" class="hidden flex items-center justify-end gap-1.5 mb-1.5 px-1"></div>
+        <div id="forms-wrapper" class="w-full">
+                        <div id="primary-form-col" class="flex-1 min-w-0 w-full">
+                <form id="chat-form" onsubmit="handleFormSubmit(event); return false;" class="input-container relative bg-base-200 rounded-[24px] shadow-2xl border border-base-300 transition-all focus-within:border-primary/50 flex flex-col p-2">
+                    <div id="project-context-banner" class="hidden flex items-center justify-between px-3 py-1.5 bg-secondary/10 border-b border-secondary/20 rounded-t-[20px] -mb-1 mx-0.5">
+                        <div class="flex items-center gap-1.5"><span class="text-[11px] font-semibold text-secondary opacity-80" id="project-banner-name"></span></div>
+                        <button type="button" onclick="clearChatProjectContext()" class="text-[10px] opacity-40 hover:opacity-70 transition-opacity">✕ clear</button>
+                    </div>
+                    <input type="hidden" name="sessionId" id="session-id-input" />
+                    <input type="hidden" name="projectId" id="project-id-input" />
+                    <input type="hidden" name="attachmentIds" id="attachment-ids-input" />
+                    <input type="hidden" name="thinking" id="thinking-hidden" value="" />
+                    <div id="provider-selector-container" class="flex items-center justify-between px-3 pt-1 pb-1 border-b border-base-content/5 mb-1">
+                        <div class="flex items-center gap-2 flex-wrap">
+                            <span class="text-[9px] font-bold opacity-30 uppercase">Engine:</span>
+                            <select name="provider" id="provider-select" onchange="onProviderChange(this.value)" class="select select-ghost select-xs opacity-60 font-semibold">
+                                <option value="antigravity" selected>Antigravity</option>
+                                <option value="copilot">GitHub Copilot</option>
+                                <option value="claude">Claude Code</option>
+                                <option value="codex">Codex</option>
+                                <option value="opencode">OpenCode</option>
+                                <option value="dsh">DeepSeek (DSH)</option>
+                                <option value="deepseek">DeepSeek (API)</option>
+                                <option value="lmstudio">LM Studio</option>
+                                <option value="llamacpp">llama.cpp</option>
+                            </select>
+                            <select name="model" id="model-select" onchange="onModelChange(this.value)" class="select select-ghost select-xs opacity-50 font-medium hidden" style="max-width:160px"></select>
+                            <select name="variant" id="variant-select" onchange="onVariantChange(this.value)" class="select select-ghost select-xs opacity-50 font-medium hidden" style="max-width:110px"></select>
+                            <div class="flex items-center gap-1.5 ml-1 hidden" id="thinking-toggle-container" data-i18n-title="thinking-tooltip" title="开启深度思考链（默认关闭）">
+                                <input type="checkbox" id="thinking-toggle" class="checkbox checkbox-xs checkbox-info" onchange="onThinkingToggle(this.checked)" />
+                                <label for="thinking-toggle" id="thinking-toggle-label" class="text-[10px] font-bold opacity-40 cursor-pointer uppercase text-info select-none">Think</label>
+                            </div>
+                        </div>
+                        <label class="flex items-center gap-1.5 cursor-pointer select-none shrink-0 ml-2" id="bg-mode-toggle-container" data-i18n-title="bg-mode-tooltip" title="发送后不锁死输入，AI 后台完成后自动推送/回显">
+                            <input type="checkbox" id="bg-mode-toggle" class="toggle toggle-xs toggle-secondary" onchange="onBackgroundModeToggle(this.checked)" />
+                            <span id="bg-mode-label" class="text-[10px] font-bold opacity-50 uppercase whitespace-nowrap" data-i18n="bg-mode-label">后台等待</span>
+                        </label>
+                    </div>
+                    <!-- Attachment preview strip -->
+                    <div id="attachment-preview" class="hidden flex flex-wrap gap-2 px-3 py-2 border-b border-base-content/5"></div>
+                    <div class="flex items-end gap-2 w-full">
+                        <div class="dropdown dropdown-top dropdown-start mb-1 z-[110]">
+                            <div tabindex="0" role="button" class="btn btn-ghost btn-sm btn-circle opacity-60 hover:opacity-100" title="More options">
+                                <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="w-5 h-5"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15" /></svg>
+                            </div>
+                            <ul tabindex="0" class="dropdown-content menu p-2 shadow-2xl bg-base-200 border border-base-300 rounded-box w-40 gap-1 z-[200]">
+                                <li>
+                                    <a onclick="document.getElementById('file-upload-input').click(); document.activeElement.blur();" class="flex items-center gap-2 py-2">
+                                        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="w-4 h-4"><path stroke-linecap="round" stroke-linejoin="round" d="m18.375 12.739-7.693 7.693a4.5 4.5 0 0 1-6.364-6.364l10.94-10.94A3 3 0 1 1 19.5 7.372L8.552 18.32m.009-.01-.01.01m5.699-9.941-7.81 7.81a1.5 1.5 0 0 0 2.112 2.13" /></svg>
+                                        <span data-i18n="attach-file">上传文件</span>
+                                    </a>
+                                </li>
+                                <li>
+                                    <a onclick="document.getElementById('history-modal').showModal(); htmx.trigger('body', 'refreshHistory'); document.activeElement.blur();" class="flex items-center gap-2 py-2">
+                                        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="w-4 h-4"><path stroke-linecap="round" stroke-linejoin="round" d="M12 6v6h4.5m4.5 0a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z" /></svg>
+                                        <span data-i18n="history">历史记录</span>
+                                    </a>
+                                </li>
+                            </ul>
+                        </div>
+                        <input type="file" id="file-upload-input" multiple accept="*/*" class="hidden" onchange="handleFileSelect(this.files)" />
+                        <textarea name="content" id="chat-input" data-i18n="input-placeholder" class="textarea textarea-ghost focus:bg-transparent focus:outline-none w-full py-3 leading-relaxed text-base min-h-[44px] max-h-[30vh] overflow-y-auto resize-none" autocomplete="off" oninput="autoExpand(this)" onkeydown="if(event.ctrlKey&&event.keyCode==13){handleFormSubmit(event);return false;}"></textarea>
+                        <button type="submit" class="btn btn-circle btn-primary btn-sm md:btn-md shadow-lg shrink-0" id="send-btn">
+                            <span id="loading-spinner" class="loading loading-spinner loading-xs hidden" aria-hidden="true"></span>
+                            <svg xmlns="http://www.w3.org/2000/svg" class="send-icon h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M12 19l9 2-9-18-9 18 9-2zm0 0v-8" /></svg>
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</footer>

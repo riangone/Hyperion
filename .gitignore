@@ -1,0 +1,36 @@
+# .NET build artifacts
+bin/
+obj/
+TestResults/
+*.user
+*.suo
+
+# SQLite databases & runtime data
+*.db
+*.db-shm
+*.db-wal
+*.db.backup
+*.sqlite
+*.sqlite3
+
+# Logs & caches
+*.log
+logs/
+cache/
+var/
+
+# Private memory & local overrides
+memory/
+AiChatApp/memory/
+appsettings.Production.json
+appsettings.Development.json
+appsettings.Local.json
+uploads/
+AiChatApp/wwwroot/uploads/
+
+# Agent / IDE
+.agents/
+.claude/
+.vs/
+.vscode/
+.DS_Store

@@ -1,0 +1,45 @@
+<aside class="sidebar h-full">
+    <div class="px-6 py-6"><h1 class="text-xl font-black tracking-tight" data-i18n="app-title">AI Chat</h1><p class="text-[10px] font-bold opacity-30 uppercase mt-1 tracking-widest">Workspace</p></div>
+    <nav class="space-y-1 overflow-y-auto shrink-0">
+        <div class="sidebar-item active" data-slide="chat" onclick="openSlide('chat')"><svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2.5" stroke="currentColor" class="w-5 h-5"><path stroke-linecap="round" stroke-linejoin="round" d="M7.5 8.25h9m-9 3H12m-9.75 1.51c0 1.6 1.123 2.994 2.707 3.227 1.129.166 2.27.293 3.423.379.35.026.67.21.865.501L12 21l2.755-4.133a1.14 1.14 0 0 1 .865-.501 48.172 48.172 0 0 0 3.423-.379c1.584-.233 2.707-1.626 2.707-3.228V6.741c0-1.602-1.123-2.995-2.707-3.228A48.394 48.394 0 0 0 12 3c-2.392 0-4.744.051-7.043.151-1.584.233-2.707 1.626-2.707 3.228V12.74Z" /></svg><span data-i18n="chat">Chat</span></div>
+        <div class="sidebar-item" data-slide="todo" onclick="openSlide('todo')"><svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="w-5 h-5"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-3 7h3m-3 4h3m-6-4h.01M9 16h.01" /></svg><span data-i18n="todo">TODO</span></div>
+        <div class="sidebar-item" data-slide="notes" onclick="openSlide('notes')"><svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="w-5 h-5"><path stroke-linecap="round" stroke-linejoin="round" d="M16.862 4.487l1.687-1.688a1.875 1.875 0 112.652 2.652L10.582 16.07a4.5 4.5 0 01-1.897 1.13L6 18l.8-2.685a4.5 4.5 0 011.13-1.897l8.932-8.931zm0 0L19.5 7.125M18 14v4.75A2.25 2.25 0 0115.75 21H5.25A2.25 2.25 0 013 18.75V8.25A2.25 2.25 0 015.25 6H10" /></svg><span data-i18n="notes">Notes</span></div>
+        <div class="sidebar-item" data-slide="files" onclick="openSlide('files')"><svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="w-5 h-5"><path stroke-linecap="round" stroke-linejoin="round" d="M2.25 12.75V12A2.25 2.25 0 0 1 4.5 9.75h15A2.25 2.25 0 0 1 21.75 12v.75m-19.5 0A2.25 2.25 0 0 0 4.5 15h15a2.25 2.25 0 0 0 2.25-2.25m-19.5 0v.25A2.25 2.25 0 0 0 4.5 17.5h15a2.25 2.25 0 0 0 2.25-2.25v-.25" /></svg><span data-i18n="files">Files</span></div>
+        <div class="sidebar-item" data-slide="memory" onclick="openSlide('memory')"><svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="w-5 h-5"><path stroke-linecap="round" stroke-linejoin="round" d="M12 18.75a6 6 0 0 0 6-6v-1.5m-6 7.5a6 6 0 0 1-6-6v-1.5m6 7.5v3.75m-3.75 0h7.5M12 15.75a3 3 0 0 1-3-3V4.5a3 3 0 1 1 6 0v8.25a3 3 0 0 1-3 3Z" /></svg><span data-i18n="memory">Memory</span></div>
+        <div class="sidebar-item" data-slide="ops" onclick="openSlide('ops')" data-admin-only="true" style="display: none;"><svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="w-5 h-5"><path stroke-linecap="round" stroke-linejoin="round" d="M6.75 7.5 3 12l3.75 4.5M17.25 7.5 21 12l-3.75 4.5M13.5 4.5 10.5 19.5" /></svg><span data-i18n="ops">Ops</span></div>
+        <div class="sidebar-item" data-slide="settings" onclick="openSlide('settings')"><svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="w-5 h-5"><path stroke-linecap="round" stroke-linejoin="round" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z" /><path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" /></svg><span data-i18n="settings">Settings</span></div>
+    </nav>
+
+    <!-- Recent Sessions (expanded by default) -->
+    <div class="border-t border-base-content/5 pt-1 flex-1 min-h-0 flex flex-col">
+        <div class="flex items-center justify-between px-4 py-2">
+            <button type="button" class="flex items-center gap-1.5 text-left select-none hover:opacity-80 transition-opacity" onclick="toggleSidebarSessions()">
+                <span class="text-[9px] font-black uppercase tracking-[0.2em] opacity-40" data-i18n="sessions">Sessions</span>
+                <svg id="sidebar-sessions-chevron" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="3" stroke="currentColor" class="w-2.5 h-2.5 opacity-30 transition-transform duration-200" style="transform: rotate(180deg);">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M19.5 8.25l-7.5 7.5-7.5-7.5" />
+                </svg>
+            </button>
+            <button type="button" onclick="loadSidebarSessions(true)" class="btn btn-ghost btn-xs btn-circle opacity-40 hover:opacity-100" title="Refresh Sessions">
+                <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="w-3.5 h-3.5"><path stroke-linecap="round" stroke-linejoin="round" d="M16.023 9.348h4.992v-.001M2.985 19.644v-4.992m0 0h4.992m-4.993 0 3.181 3.183a8.25 8.25 0 0 0 13.803-3.7M4.031 9.865a8.25 8.25 0 0 1 13.803-3.7l3.181 3.182m0-4.991v4.99" /></svg>
+            </button>
+        </div>
+        <div id="sidebar-sessions-panel" class="flex-1 min-h-0 flex flex-col px-2 pb-2 space-y-1.5">
+            <input type="text" id="sidebar-session-search" oninput="filterSidebarSessions(this.value)" placeholder="Search chats..." data-i18n="search-sessions" class="input input-xs w-full bg-base-200/70 border border-base-content/10 rounded-xl px-2.5 text-[11px] focus:outline-none focus:border-primary/50 shrink-0" />
+            <div id="sidebar-sessions-inner" class="flex-1 overflow-y-auto custom-scrollbar space-y-0.5">
+                <div class="flex items-center justify-center py-3">
+                    <span class="loading loading-spinner loading-xs opacity-20"></span>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="p-4 mt-auto border-t border-base-content/5 shrink-0">
+        <div class="flex items-center gap-3 px-3 py-2">
+            <div id="sidebar-avatar" class="w-10 h-10 rounded-xl bg-primary text-primary-content flex items-center justify-center font-black shadow-md">?</div>
+            <div class="flex-1 overflow-hidden">
+                <p id="sidebar-username" class="text-sm font-bold truncate">...</p>
+                <p class="text-[10px] opacity-40 uppercase font-bold tracking-wider" data-i18n="authenticated">Authenticated</p>
+            </div>
+        </div>
+    </div>
+</aside>

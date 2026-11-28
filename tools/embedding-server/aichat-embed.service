@@ -1,0 +1,21 @@
+[Unit]
+Description=AiChatApp local embeddings (fastembed, OpenAI-compatible /v1/embeddings on 127.0.0.1:8091)
+After=network-online.target
+
+[Service]
+Type=simple
+User=ubuntu
+WorkingDirectory=/home/ubuntu/ws/ai-chat-app/tools/embedding-server
+Environment=HOME=/home/ubuntu
+Environment=PYTHONUNBUFFERED=1
+Environment=FASTEMBED_CACHE_PATH=/home/ubuntu/.cache/fastembed
+Environment=EMBED_PORT=8091
+Environment=EMBED_THREADS=2
+ExecStart=/usr/bin/python3 /home/ubuntu/ws/ai-chat-app/tools/embedding-server/server.py
+Restart=on-failure
+RestartSec=10
+Nice=10
+MemoryMax=1500M
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,205 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <!-- Google tag (gtag.js) -->
+    <script async src="https://www.googletagmanager.com/gtag/js?id=G-Y1P7PMMM6V"></script>
+    <script>
+      window.dataLayer = window.dataLayer || [];
+      function gtag(){dataLayer.push(arguments);}
+      gtag('js', new Date());
+
+      gtag('config', 'G-Y1P7PMMM6V');
+    </script>
+
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Login - AI Chat</title>
+    <script src="/lib/tailwind.min.js"></script>
+    <link href="/lib/daisyui.min.css" rel="stylesheet" />
+</head>
+<body class="bg-base-200 min-h-screen flex items-center justify-center p-4">
+    <div class="card w-full max-w-sm bg-base-100 shadow-xl border border-base-300">
+        <div class="card-body">
+            <div class="flex flex-col items-center mb-2">
+                <div class="w-12 h-12 rounded-2xl bg-primary text-primary-content flex items-center justify-center font-black text-xl mb-2 shadow-md">
+                    AI
+                </div>
+                <h2 class="card-title text-2xl font-black">Login</h2>
+                <p class="text-xs opacity-60">Sign in to your AI workspace</p>
+            </div>
+            
+            <div id="error-alert" class="alert alert-error mb-2 hidden text-sm py-2">
+                <svg xmlns="http://www.w3.org/2000/svg" class="stroke-current shrink-0 h-5 w-5" fill="none" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 14l2-2m0 0l2-2m-2 2l-2-2m2 2l2 2m7-2a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>
+                <span id="error-message">Invalid username or password.</span>
+            </div>
+
+            <!-- Passkey Fast Login -->
+            <button id="passkey-login-btn" type="button" onclick="loginWithPasskey()" class="btn btn-primary w-full gap-2 rounded-xl mt-2">
+                <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 7a2 2 0 012 2m4 0a6 6 0 01-7.743 5.743L11 17H9v2H7v2H4a1 1 0 01-1-1v-2.586a1 1 0 01.293-.707l5.964-5.964A6 6 0 1121 9z" />
+                </svg>
+                <span>Sign in with Passkey</span>
+            </button>
+
+            <div class="text-center mt-2">
+                <button id="toggle-pwd-btn" type="button" onclick="togglePasswordSection()" class="link link-hover text-xs opacity-60">
+                    Use username & password instead
+                </button>
+            </div>
+
+            <form id="password-login-form" action="/api/auth/login" method="POST" class="hidden mt-2 pt-2 border-t border-base-300">
+                <div class="form-control w-full">
+                    <label class="label py-1"><span class="label-text text-xs">Username</span></label>
+                    <input id="login-username" name="username" type="text" placeholder="username" class="input input-bordered input-sm sm:input-md w-full rounded-xl" required />
+                </div>
+                <div class="form-control w-full mt-2">
+                    <label class="label py-1"><span class="label-text text-xs">Password</span></label>
+                    <input name="password" type="password" placeholder="password" class="input input-bordered input-sm sm:input-md w-full rounded-xl" required />
+                </div>
+                <div class="card-actions justify-end mt-4 flex-col gap-2">
+                    <button class="btn btn-outline btn-primary w-full rounded-xl">Login with Password</button>
+                    <a href="/register" class="link link-hover text-xs text-center w-full opacity-70">Don't have an account? Register</a>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <script>
+        function bufferDecode(value) {
+            if (!value) return null;
+            let base64 = value.replace(/-/g, '+').replace(/_/g, '/');
+            while (base64.length % 4) base64 += '=';
+            const raw = window.atob(base64);
+            const binary = new Uint8Array(raw.length);
+            for (let i = 0; i < raw.length; i++) binary[i] = raw.charCodeAt(i);
+            return binary.buffer;
+        }
+
+        function bufferEncode(value) {
+            let bytes;
+            if (value instanceof ArrayBuffer) {
+                bytes = new Uint8Array(value);
+            } else if (ArrayBuffer.isView(value)) {
+                bytes = new Uint8Array(value.buffer, value.byteOffset, value.byteLength);
+            } else {
+                return null;
+            }
+            let binary = '';
+            for (let i = 0; i < bytes.byteLength; i++) binary += String.fromCharCode(bytes[i]);
+            return window.btoa(binary).replace(/\+/g, '-').replace(/\//g, '_').replace(/=/g, '');
+        }
+
+        async function loginWithPasskey() {
+            const alertEl = document.getElementById('error-alert');
+            const alertMsg = document.getElementById('error-message');
+            alertEl.classList.add('hidden');
+
+            if (!window.PublicKeyCredential) {
+                alertMsg.textContent = "Your browser or device does not support Passkeys (WebAuthn).";
+                alertEl.classList.remove('hidden');
+                return;
+            }
+
+            const usernameInput = document.getElementById('login-username');
+            const username = usernameInput ? usernameInput.value.trim() : "";
+
+            const btn = document.getElementById('passkey-login-btn');
+            const origHtml = btn.innerHTML;
+            btn.disabled = true;
+            btn.innerHTML = `<span class="loading loading-spinner loading-sm"></span> Authenticating...`;
+
+            try {
+                // 1. 请求挑战
+                const optRes = await fetch('/api/auth/passkey/assertion-options', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ username: username || null })
+                });
+
+                if (!optRes.ok) {
+                    const err = await optRes.json();
+                    throw new Error(err.error || "Failed to initiate passkey login.");
+                }
+
+                const data = await optRes.json();
+                const flowId = data.flowId;
+                const options = data.options;
+
+                options.challenge = bufferDecode(options.challenge);
+                if (options.allowCredentials) {
+                    options.allowCredentials.forEach(c => c.id = bufferDecode(c.id));
+                }
+
+                // 2. 调用系统 Authenticator
+                const assertion = await navigator.credentials.get({ publicKey: options });
+                if (!assertion) throw new Error("Passkey assertion was cancelled.");
+
+                // 3. 构建发送给后端的参数
+                const rawResponse = {
+                    id: assertion.id,
+                    rawId: bufferEncode(assertion.rawId),
+                    type: assertion.type,
+                    response: {
+                        clientDataJSON: bufferEncode(assertion.response.clientDataJSON),
+                        authenticatorData: bufferEncode(assertion.response.authenticatorData),
+                        signature: bufferEncode(assertion.response.signature),
+                        userHandle: assertion.response.userHandle ? bufferEncode(assertion.response.userHandle) : null
+                    }
+                };
+
+                // 4. 发送到后端验证
+                const completeRes = await fetch(`/api/auth/passkey/assertion-complete?flowId=${encodeURIComponent(flowId)}`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(rawResponse)
+                });
+
+                if (!completeRes.ok) {
+                    const err = await completeRes.json();
+                    throw new Error(err.error || "Passkey verification failed.");
+                }
+
+                const resData = await completeRes.json();
+                window.location.href = resData.redirectUrl || '/';
+            } catch (err) {
+                console.error("Passkey login error:", err);
+                alertMsg.textContent = err.message || "Passkey authentication failed.";
+                alertEl.classList.remove('hidden');
+            } finally {
+                btn.disabled = false;
+                btn.innerHTML = origHtml;
+            }
+        }
+
+        function togglePasswordSection(forceShow) {
+            const form = document.getElementById('password-login-form');
+            const btn = document.getElementById('toggle-pwd-btn');
+            if (!form) return;
+            const isHidden = form.classList.contains('hidden');
+            const show = typeof forceShow === 'boolean' ? forceShow : isHidden;
+            if (show) {
+                form.classList.remove('hidden');
+                if (btn) btn.textContent = 'Hide password login';
+            } else {
+                form.classList.add('hidden');
+                if (btn) btn.textContent = 'Use username & password instead';
+            }
+        }
+
+        if (!window.PublicKeyCredential) {
+            togglePasswordSection(true);
+        }
+
+        const errParam = new URLSearchParams(window.location.search).get('error');
+        if (errParam === 'invalid') {
+            togglePasswordSection(true);
+            document.getElementById('error-message').textContent = 'Invalid username or password.';
+            document.getElementById('error-alert').classList.remove('hidden');
+        } else if (errParam === 'disabled') {
+            togglePasswordSection(true);
+            document.getElementById('error-message').textContent = 'This account has been disabled.';
+            document.getElementById('error-alert').classList.remove('hidden');
+        }
+    </script>
+</body>
+</html>
