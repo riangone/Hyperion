@@ -29,7 +29,7 @@
     <script src="translations.js?v=20261127c"></script>
     <script src="push-notifications.js?v=20261127"></script>
     <link rel="stylesheet" href="/css/app.css?v=40e858a783f0">
-    <script src="/js/core.js?v=20261127f"></script>
+    <script src="/js/core.js?v=20261130s"></script>
     <script src="/js/chat.js?v=20261127f"></script>
     <script src="/js/views.js?v=20261130"></script>
     <script src="/js/ops.js?v=20261127f"></script>
@@ -104,6 +104,31 @@
                                                 <p class="text-sm font-semibold" data-i18n="welcome-message">Start a new conversation</p>
                                             </div>
                                         </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Slide: Recent Sessions -->
+                    <div class="swiper-slide" data-slide-id="sessions">
+                        <div class="shell-header">
+                            <div class="shell-badge"><span data-i18n="sessions">Sessions</span></div>
+                            <div class="right-actions">
+                                <button type="button" onclick="loadSidebarSessions(true)" class="btn btn-ghost btn-sm btn-circle opacity-60 hover:opacity-100" title="Refresh">
+                                    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="w-4 h-4"><path stroke-linecap="round" stroke-linejoin="round" d="M16.023 9.348h4.992v-.001M2.985 19.644v-4.992m0 0h4.992m-4.993 0 3.181 3.183a8.25 8.25 0 0 0 13.803-3.7M4.031 9.865a8.25 8.25 0 0 1 13.803-3.7l3.181 3.182m0-4.991v4.99" /></svg>
+                                </button>
+                                <button onclick="closeSlide('sessions')" class="btn btn-ghost btn-sm btn-circle opacity-60 hover:opacity-100" title="Close">
+                                    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="w-4 h-4"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" /></svg>
+                                </button>
+                            </div>
+                        </div>
+                        <div id="sessions-panel" class="flex flex-col flex-1 min-h-0">
+                            <div class="p-4 md:p-8 flex flex-col flex-1 min-h-0">
+                                <div class="max-w-3xl w-full mx-auto flex flex-col flex-1 min-h-0 gap-3">
+                                    <input type="text" id="sidebar-session-search" oninput="filterSidebarSessions(this.value)" placeholder="Search chats..." data-i18n="search-sessions" class="input input-bordered w-full rounded-2xl shrink-0" />
+                                    <div id="sidebar-sessions-inner" class="flex-1 overflow-y-auto custom-scrollbar space-y-1">
+                                        <div class="flex items-center justify-center py-12 opacity-30"><span class="loading loading-spinner loading-md"></span></div>
                                     </div>
                                 </div>
                             </div>

@@ -88,17 +88,18 @@ function updateUI() {
     renderUserProfile();
 }
 
-// === 7-Slide Navigation ===
+// === Slide Navigation ===
 const SLIDE_DEFS = {
     'chat':     { label: 'Chat',     sidebarIdx: 0, alwaysOpen: true },
-    'todo':     { label: 'TODO',     sidebarIdx: 1 },
-    'notes':    { label: 'Notes',    sidebarIdx: 2 },
-    'files':    { label: 'Files',    sidebarIdx: 3 },
-    'memory':   { label: 'Memory',   sidebarIdx: 4 },
-    'ops':      { label: 'Ops',      sidebarIdx: 5, adminOnly: true },
-    'settings': { label: 'Settings', sidebarIdx: 6 }
+    'sessions': { label: 'Sessions', sidebarIdx: 1, i18nKey: 'sessions' },
+    'todo':     { label: 'TODO',     sidebarIdx: 2 },
+    'notes':    { label: 'Notes',    sidebarIdx: 3 },
+    'files':    { label: 'Files',    sidebarIdx: 4 },
+    'memory':   { label: 'Memory',   sidebarIdx: 5 },
+    'ops':      { label: 'Ops',      sidebarIdx: 6, adminOnly: true },
+    'settings': { label: 'Settings', sidebarIdx: 7 }
 };
-const SLIDE_ORDER = ['chat', 'todo', 'notes', 'files', 'memory', 'ops', 'settings'];
+const SLIDE_ORDER = ['chat', 'sessions', 'todo', 'notes', 'files', 'memory', 'ops', 'settings'];
 let openSlideIds = ['chat'];
 
 function isAdminUser() {
@@ -231,16 +232,18 @@ function updateSlideTabBar() {
     bar.style.display = openSlideIds.length > 1 ? 'flex' : 'none';
     bar.innerHTML = openSlideIds.map(id => {
         const def = SLIDE_DEFS[id] || { label: id };
+        const label = def.i18nKey ? (i18n(def.i18nKey) || def.label) : def.label;
         const isActive = id === activeId;
         const closeBtn = id !== 'chat'
             ? `<span onclick="event.stopPropagation();closeSlide('${id}')" class="ml-0.5 text-sm leading-none opacity-50 hover:opacity-100 hover:text-error cursor-pointer">&times;</span>`
             : '';
-        return `<button onclick="openSlide('${id}')" class="flex items-center gap-1 px-3 py-1 rounded-full text-xs font-bold whitespace-nowrap transition-all ${isActive ? 'bg-primary text-primary-content shadow-sm' : 'bg-base-200 hover:bg-base-300 text-base-content/60 hover:text-base-content'}">${def.label}${closeBtn}</button>`;
+        return `<button onclick="openSlide('${id}')" class="flex items-center gap-1 px-3 py-1 rounded-full text-xs font-bold whitespace-nowrap transition-all ${isActive ? 'bg-primary text-primary-content shadow-sm' : 'bg-base-200 hover:bg-base-300 text-base-content/60 hover:text-base-content'}">${label}${closeBtn}</button>`;
     }).join('');
 }
 
 function ensureSlideDataLoaded(slideId) {
     const loaders = {
+        'sessions': () => loadSidebarSessions(),
         'todo': () => {
             const el = document.getElementById('todo-list');
             if (el && !el.dataset.loaded) {
@@ -553,26 +556,16 @@ async function deletePasskey(id) {
     }
 }
 
-// === Sidebar Session List ===
+// === Recent Sessions (swipe slide) ===
 let _sidebarSessions = [];
 let _sidebarSessionSearchQuery = '';
-
-function toggleSidebarSessions() {
-    const panel = document.getElementById('sidebar-sessions-panel');
-    const chevron = document.getElementById('sidebar-sessions-chevron');
-    if (!panel) return;
-    const opening = panel.classList.contains('hidden');
-    panel.classList.toggle('hidden', !opening);
-    if (chevron) chevron.style.transform = opening ? 'rotate(180deg)' : '';
-    if (opening) loadSidebarSessions();
-}
 
 function renderSidebarSessions(sessions) {
     const inner = document.getElementById('sidebar-sessions-inner');
     if (!inner) return;
     const activeSid = document.getElementById('session-id-input')?.value || '';
     if (!sessions || !sessions.length) {
-        inner.innerHTML = '<p class="text-[10px] opacity-25 text-center py-2">No sessions</p>';
+        inner.innerHTML = '<p class="text-sm opacity-30 text-center py-12">No sessions</p>';
         return;
     }
     inner.innerHTML = sessions.map(s => {
@@ -581,12 +574,12 @@ function renderSidebarSessions(sessions) {
         const jsTitle = JSON.stringify(rawTitle).replace(/'/g, '&#39;');
         const provDot = s.provider ? '<span class="w-1.5 h-1.5 rounded-full bg-primary/50 shrink-0"></span>' : '';
         const isActive = String(s.id) === String(activeSid);
-        return `<div class="flex items-center gap-1 px-2 py-1.5 rounded-xl cursor-pointer hover:bg-base-300/60 transition-colors group sidebar-session-item ${isActive ? 'bg-primary/10' : ''}" data-session-id="${s.id}" onclick="openSidebarSession(${s.id}, this)" title="${title}">
+        return `<div class="flex items-center gap-2 px-3 py-2.5 rounded-2xl cursor-pointer bg-base-100 border border-base-content/5 hover:bg-base-300/60 transition-colors group sidebar-session-item ${isActive ? 'ring-1 ring-primary/40 bg-primary/10' : ''}" data-session-id="${s.id}" onclick="openSidebarSession(${s.id}, this)" title="${title}">
             ${provDot}
-            <span class="text-[11px] font-medium opacity-65 group-hover:opacity-95 truncate flex-1">${title}</span>
-            <div class="hidden group-hover:flex items-center gap-0.5 shrink-0" onclick="event.stopPropagation()">
-                <button type="button" onclick='editTitle(${s.id}, ${jsTitle})' class="btn btn-ghost btn-xs h-5 min-h-0 px-1 text-primary opacity-70 hover:opacity-100" title="Rename">✎</button>
-                <button type="button" onclick="deleteChat(${s.id})" class="btn btn-ghost btn-xs h-5 min-h-0 px-1 text-error opacity-70 hover:opacity-100" title="Delete">✕</button>
+            <span class="text-sm font-medium opacity-80 group-hover:opacity-100 truncate flex-1">${title}</span>
+            <div class="flex md:hidden md:group-hover:flex items-center gap-0.5 shrink-0" onclick="event.stopPropagation()">
+                <button type="button" onclick='editTitle(${s.id}, ${jsTitle})' class="btn btn-ghost btn-xs px-1.5 text-primary opacity-70 hover:opacity-100" title="Rename">✎</button>
+                <button type="button" onclick="deleteChat(${s.id})" class="btn btn-ghost btn-xs px-1.5 text-error opacity-70 hover:opacity-100" title="Delete">✕</button>
             </div>
         </div>`;
     }).join('');
@@ -596,7 +589,7 @@ async function loadSidebarSessions(force = false) {
     const inner = document.getElementById('sidebar-sessions-inner');
     if (!inner) return;
     if (force) {
-        inner.innerHTML = '<div class="flex items-center justify-center py-3"><span class="loading loading-spinner loading-xs opacity-20"></span></div>';
+        inner.innerHTML = '<div class="flex items-center justify-center py-12 opacity-30"><span class="loading loading-spinner loading-md"></span></div>';
     }
     try {
         const q = _sidebarSessionSearchQuery.trim();
@@ -613,7 +606,7 @@ async function loadSidebarSessions(force = false) {
             : _sidebarSessions;
         renderSidebarSessions(filtered);
     } catch {
-        inner.innerHTML = '<p class="text-[10px] opacity-25 text-center py-2">Failed to load</p>';
+        inner.innerHTML = '<p class="text-sm opacity-30 text-center py-12">Failed to load</p>';
     }
 }
 
@@ -640,7 +633,7 @@ async function openSidebarSession(sessionId, el) {
         const cached = _sidebarSessions.find(s => Number(s.id) === Number(sessionId));
         await loadChatSession(sessionId, cached?.title || null);
     }
-    closeDrawer();
+    openSlide('chat');
 }
 
 async function editTitle(id, oldTitle) {
