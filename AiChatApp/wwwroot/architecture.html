@@ -413,31 +413,27 @@
         <h1>VPS 常駐の自律 AI 開発基盤「Hyperion」の設計と実装</h1>
         <p class="tagline"><strong>One Hub. Every AI CLI. Always On.</strong> — 複数の AI CLI を束ねる、VPS 常駐の自律開発ハブ。</p>
         <div class="meta-tags"><span class="tag">#ASPNETCore</span><span class="tag">#SQLite</span><span class="tag">#AntigravityCLI</span><span class="tag">#ClaudeCode</span><span class="tag">#OpenCode</span><span class="tag">#DeepSeek</span><span class="tag">#SelfHosted</span><span class="tag">#PWA</span></div>
-        <div class="repo-bar"><span>📦 OSSリポジトリ（公開版）</span><a href="https://github.com/riangone/ai-chat" target="_blank" rel="noopener noreferrer">https://github.com/riangone/ai-chat ↗</a></div>
+        <div class="repo-bar"><span>📦 リポジトリ（OSS）</span><a href="https://github.com/riangone/ai-chat" target="_blank" rel="noopener noreferrer">https://github.com/riangone/ai-chat ↗</a></div>
         <nav class="toc"><div class="toc-title">目次</div><ul>
-            <li><a href="#ja-s2">1. 全体アーキテクチャと設計思想</a></li>
-            <li><a href="#ja-s3">2. 対応プロバイダーと接続方式</a></li>
-            <li><a href="#ja-s4">3. コア設計</a></li>
-            <li><a href="#ja-s5">4. そのほかの主要機能</a></li>
-            <li><a href="#ja-s6">5. VPS に置くと何ができるか</a></li>
-            <li><a href="#ja-s7">6. 通知</a></li>
-            <li><a href="#ja-s8">7. セキュリティ</a></li>
-            <li><a href="#ja-s9">8. 強み</a></li>
-            <li><a href="#ja-s10">9. 弱み・トレードオフ</a></li>
-            <li><a href="#ja-s11">10. まとめ</a></li>
+            <li><a href="#ja-s1">1. 全体構成</a></li>
+            <li><a href="#ja-s2">2. 対応プロバイダー</a></li>
+            <li><a href="#ja-s3">3. コア設計</a></li>
+            <li><a href="#ja-s4">4. VPS での自律運用</a></li>
+            <li><a href="#ja-s5">5. 通知とセキュリティ</a></li>
+            <li><a href="#ja-s6">6. 強みとトレードオフ</a></li>
+            <li><a href="#ja-s7">7. まとめ</a></li>
         </ul></nav>
 
-        <div class="callout"><div class="callout-title">コアコンセプト（設計理念）</div><strong>「VPS を個人の全ライフサイクル自律型 AI 開発・運用ハブ（個人版 OpenAI dots / Meta Muse）とし、Web・モバイルから最小コストで複数の AI CLI・モデルを束ねて操る」</strong><br/>本プロジェクトの設計思想は、次の 4 つの柱（コア理念）に集約されます。</div>
+        <div class="callout"><div class="callout-title">コアコンセプト</div><strong>VPS を「自分専用の自律 AI 開発・運用ハブ」にする。</strong>Web やスマホから、複数の AI CLI とモデルを最小コストで使い分けます（目指すのは個人版の OpenAI dots / Meta Muse）。</div>
         <div class="grid-2">
-          <div class="card"><h4>1. 脱 SSH・モバイル化</h4><p>Web / PWA で完結。画面を閉じてもサーバー側で完走し、Web Push で通知。</p></div>
-          <div class="card"><h4>2. コストと枠の最適化</h4><p>サブスク CLI 枠・無料モデル・API・ローカル LLM を統合し、<strong>同一チャット内で切替＆自動降格</strong>。</p></div>
-          <div class="card"><h4>3. 自律開発・運用</h4><p>VPS のワークスペース・ファイル管理・長期記憶を統合し、実装〜ビルド〜公開まで実行。</p></div>
-          <div class="card"><h4>4. 軽量・データ主権</h4><p>ASP.NET Core 10 + SQLite + Caddy の単一プロセス。他言語へも移植しやすく、本番 DB は完全隔離。</p></div>
+          <div class="card"><h4>1. SSH 不要・どこからでも</h4><p>ブラウザ / PWA だけで操作。画面を閉じても処理は続き、完了すると Web Push で届きます。</p></div>
+          <div class="card"><h4>2. コストを抑える</h4><p>サブスク CLI の枠・無料モデル・API・ローカル LLM を同じチャットで切り替え。枠が切れたら自動でフォールバックします。</p></div>
+          <div class="card"><h4>3. 開発から運用まで任せる</h4><p>AI が VPS 上のコードを直接編集し、テスト・ビルド・公開まで実行します。</p></div>
+          <div class="card"><h4>4. 軽量・データは手元に</h4><p>ASP.NET Core 10 + SQLite の単一プロセス。データはすべて自分の VPS に残ります。</p></div>
         </div>
 
-        <h2 id="ja-s2">1. 全体アーキテクチャと設計思想</h2>
-        <p>個人運用が前提のため、マイクロサービスやメッセージキューは使わず、<strong>ASP.NET Core 10 Minimal API + EF Core / SQLite + HTMX / Tailwind / DaisyUI</strong> の単一プロセス構成にしています。前段は Caddy が HTTPS を終端します。.NET で実装していますが、構造は「Web ゲートウェイ＋子プロセス実行＋SSE 配信＋SQLite」と単純なので、<strong>Go / Node.js / Python / Rust など他の言語にも移植できます</strong>。</p>
-        <p>エンドポイントは 12 モジュール（認証・チャット・記憶・スキル・CLI・プロジェクト・ToDo・メモ・ファイル・通知・添付・入力履歴）に分かれ、応答は SSE でストリーミングします。画面を閉じても続く「バックグラウンド実行」もあり、完了すると Web Push が届きます。</p>
+        <h2 id="ja-s1">1. 全体構成</h2>
+        <p>個人利用が前提なので、マイクロサービスやメッセージキューは使わず、<strong>ASP.NET Core 10 Minimal API + EF Core / SQLite + HTMX</strong> の単一プロセスで構成しています。HTTPS は前段に置いた Caddy が処理します。中身は「Web ゲートウェイ + CLI 子プロセス + SSE + SQLite」だけなので、Go や Python など他の言語にも移植できます。</p>
         <div class="diagram-box">
           <svg viewBox="0 0 840 400" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Hyperion topology">
             <defs><marker id="arrow-ja" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="#64748b" /></marker></defs>
@@ -497,35 +493,33 @@
             <rect x="646" y="302" width="168" height="30" rx="6" fill="#fff" stroke="#a7f3d0" stroke-dasharray="4 3" /><text x="730" y="321" text-anchor="middle" font-size="11" font-weight="600" fill="#064e3b">LM Studio / llama.cpp</text>
             <text x="730" y="358" text-anchor="middle" font-size="10" fill="#047857">VPS 上のコードに直接アクセス</text>
           </svg>
-          <div class="diagram-caption">図1: クライアント ⇄ VPS ⇄ 複数 AI CLI / DeepSeek / ローカルモデルの全体構成</div>
+          <div class="diagram-caption">図1: 全体構成（クライアント ⇄ VPS ⇄ AI CLI / API / ローカル LLM）</div>
         </div>
-        <h2 id="ja-s3">2. 対応プロバイダーと接続方式</h2>
-        <p>CLI はサブプロセスとして、OpenAI 互換の HTTP API は直接呼び出します。チャットごと・セッションごとにプロバイダーとモデルを切り替えられます。</p>
+
+        <h2 id="ja-s2">2. 対応プロバイダー</h2>
         <div class="provider-group">
           <div class="provider-group-title">CLI（サブスク枠・無料枠）</div>
           <ul class="provider-list">
-            <li><span class="provider-name"><code>antigravity</code>（agy）</span><span class="provider-desc">既定。<code>antigravity models</code> でモデル一覧を自動取得し、枠切れ時は別モデルで再試行</span></li>
-            <li><span class="provider-name"><code>claude</code> / <code>claudecode</code></span><span class="provider-desc">Claude Code。サブスク枠を利用。システムプロンプトは <code>--system-prompt</code> で渡す</span></li>
-            <li><span class="provider-name"><code>codex</code></span><span class="provider-desc">OpenAI Codex CLI。サブスク枠を利用</span></li>
-            <li><span class="provider-name"><code>opencode</code></span><span class="provider-desc"><strong>無料モデルあり</strong>（既定 <code>opencode/deepseek-v4.1-flash-free</code>。ほかに GLM、MiMo など）</span></li>
-            <li><span class="provider-name"><code>dsh</code></span><span class="provider-desc">DeepSeek Harness。<code>dsh --profile headless --json</code></span></li>
+            <li><span class="provider-name"><code>antigravity</code>（agy）</span><span class="provider-desc">既定。モデル一覧を自動取得し、枠切れ時は別モデルで再試行</span></li>
+            <li><span class="provider-name"><code>claude</code></span><span class="provider-desc">Claude Code（サブスク枠）</span></li>
+            <li><span class="provider-name"><code>codex</code></span><span class="provider-desc">OpenAI Codex CLI（サブスク枠）</span></li>
+            <li><span class="provider-name"><code>opencode</code></span><span class="provider-desc"><strong>無料モデルあり</strong>（既定は <code>deepseek-v4.1-flash-free</code>）</span></li>
+            <li><span class="provider-name"><code>dsh</code></span><span class="provider-desc">DeepSeek Harness（headless モード）</span></li>
             <li><span class="provider-name"><code>copilot</code></span><span class="provider-desc">GitHub Copilot CLI</span></li>
           </ul>
         </div>
         <div class="provider-group">
           <div class="provider-group-title">HTTP API / ローカル LLM</div>
           <ul class="provider-list">
-            <li><span class="provider-name"><code>deepseek</code></span><span class="provider-desc">DeepSeek API 直結（SSE）。動的モデル取得・思考モード対応</span></li>
-            <li><span class="provider-name"><code>lmstudio</code> / <code>llamacpp</code></span><span class="provider-desc">ローカルモデル（OpenAI 互換 <code>/v1/chat/completions</code>）。完全ローカル・追加費用なし</span></li>
+            <li><span class="provider-name"><code>deepseek</code></span><span class="provider-desc">DeepSeek API に直接接続（SSE）</span></li>
+            <li><span class="provider-name"><code>lmstudio</code> / <code>llamacpp</code></span><span class="provider-desc">ローカル LLM（OpenAI 互換・費用なし）</span></li>
           </ul>
         </div>
-        <div class="callout"><div class="callout-title">DeepSeek</div>DeepSeek は <strong>dsh CLI（公式 Harness の headless モード）・DeepSeek API（HTTP 直結・ストリーミング）・OpenCode の無料モデル</strong> の 3 通りで使えます。前の 2 つは API キーが必要で、OpenCode は無料枠で動きます。</div>
-        <p>CLI ごとの違い（引数、stdin か引数か、JSON 出力の形式）は <code>IProviderAdapter</code> と <code>ICliOutputParser</code> に閉じ込めています。引数列は <code>ProviderAdapterGoldenTests</code> でバイト単位に固定しているので、意図しない変更はテストで気付けます。</p>
+        <p>DeepSeek は dsh・API・OpenCode の無料モデルの 3 通りで使えます。CLI ごとの違いは <code>IProviderAdapter</code> / <code>ICliOutputParser</code> に閉じ込め、引数はゴールデンテストで固定しています。</p>
 
-        <h2 id="ja-s4">3. コア設計</h2>
-        <h3>4.1 同じチャットの途中でプロバイダーを乗り換える</h3>
-        <p>1 つのチャット（タスク）の途中でも、CLI・API・モデルを自由に切り替えて作業を続けられます。</p>
-        <p>これができるのは、<strong>会話履歴を CLI 側のセッションではなくアプリの DB に持っている</strong>からです。各 CLI はリクエストごとに新しいプロセスとして起動し、プロンプトには DB から組み立てた履歴・長期記憶・プロジェクト設定を毎回注入します。どの CLI に替えても同じ文脈を受け取れます。</p>
+        <h2 id="ja-s3">3. コア設計</h2>
+        <h3>3.1 チャットの途中でプロバイダーを替える</h3>
+        <p>会話履歴は CLI ではなく<strong>アプリの DB</strong> に保存しています。CLI はリクエストごとに新しく起動し、そのたびに DB から履歴・長期記憶・プロジェクト設定を渡すので、途中で別の CLI に替えても文脈が途切れません。長い会話は引き継ぎメモ形式に自動で要約されます。</p>
         <div class="diagram-box">
           <svg viewBox="0 0 840 330" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="provider switching sequence">
             <defs><marker id="arrow3-ja" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="#64748b" /></marker></defs>
@@ -543,11 +537,9 @@
             <line x1="420" y1="260" x2="696" y2="260" stroke="#64748b" stroke-width="1.8" marker-end="url(#arrow3-ja)" /><text x="560" y="254" text-anchor="middle" font-size="11" font-weight="600" fill="#475569">同じ履歴を読む</text>
             <path d="M 420 294 L 470 294 L 470 308 L 424 308" fill="none" stroke="#f59e0b" stroke-width="1.8" marker-end="url(#arrow3-ja)" /><text x="480" y="305" font-size="11" font-weight="600" fill="#b45309">codex を起動して続きを応答</text>
           </svg>
-          <div class="diagram-caption">図3: 履歴は DB にあるので、途中で CLI を替えても同じ文脈で続けられる</div>
+          <div class="diagram-caption">図2: 履歴は DB にあるので、CLI を替えても同じ文脈で続く</div>
         </div>
-        <p>長い会話は <code>ConversationCompactionService</code> が「引き継ぎメモ」形式（Goal / Constraints / Decisions / Tried / Current state / Open items）に要約するので、乗り換え先のモデルにもこれまでの経緯が伝わります。</p>
-
-        <h3>4.2 自動フォールバック</h3>
+        <h3>3.2 自動フォールバック</h3>
         <div class="diagram-box">
           <svg viewBox="0 0 840 120" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="fallback chain">
             <defs><marker id="arrow4-ja" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="#64748b" /></marker></defs>
@@ -560,54 +552,36 @@
             <rect x="530" y="30" width="130" height="46" rx="8" fill="#ecfdf5" stroke="#6ee7b7" /><text x="595" y="58" text-anchor="middle" font-size="12.5" font-weight="700" fill="#0f172a">opencode</text>
             <line x1="662" y1="53" x2="698" y2="53" stroke="#64748b" stroke-width="2" marker-end="url(#arrow4-ja)" />
             <rect x="700" y="30" width="130" height="46" rx="8" fill="#ecfdf5" stroke="#6ee7b7" /><text x="765" y="58" text-anchor="middle" font-size="12.5" font-weight="700" fill="#0f172a">dsh</text>
-            <text x="420" y="104" text-anchor="middle" font-size="11" font-weight="600" fill="#b45309">失敗・枠切れで次のプロバイダーへ（降格は応答の先頭に表示）</text>
+            <text x="420" y="104" text-anchor="middle" font-size="11" font-weight="600" fill="#b45309">失敗・枠切れで次のプロバイダーへ（切り替えは応答の先頭に表示）</text>
           </svg>
-          <div class="diagram-caption">図4: 既定のフォールバック順序</div>
+          <div class="diagram-caption">図3: 既定のフォールバック順</div>
         </div>
         <ul>
-          <li><code>ResilientCliExecutor</code> が失敗を数え、<code>FailureThreshold</code>（3 回）を超えたか、クォータ切れを検知したプロバイダーを一定時間クールダウンします（通常 300 秒、枠切れ 900 秒）。</li>
-          <li>順序は <code>AiSettings:Resilience:FallbackChain</code>（既定 <code>antigravity → claude → codex → opencode → dsh</code>）。降格したことは応答の先頭に表示されます。</li>
-          <li>Antigravity では 429 / <code>RESOURCE_EXHAUSTED</code> を検知すると、<strong>モデル単位で</strong>別モデルに切り替えます。</li>
-          <li>opencode のように無出力のまま止まることがある CLI 向けに、無出力ウォッチドッグ（<code>FirstOutputTimeoutSeconds</code>、opencode は 180 秒）があります。</li>
+          <li>3 回続けて失敗するか枠切れを検知すると、そのプロバイダーをしばらく休ませ（通常 300 秒、枠切れ時 900 秒）、次のプロバイダーに回します。切り替えたことは応答の先頭に表示されます。</li>
+          <li>Antigravity は 429 / <code>RESOURCE_EXHAUSTED</code> のとき、まず同じ CLI の別モデルに切り替えます。</li>
+          <li>出力がないまま止まる CLI 向けに、無出力ウォッチドッグ（opencode は 180 秒）を用意しています。</li>
         </ul>
-        <p>フォールバックも 4.1 と同じ仕組みで動くので、降格先の CLI もそれまでの文脈をそのまま引き継ぎます。</p>
-
-        <h3>4.3 プロセス管理</h3>
+        <h3>3.3 プロセス管理と権限</h3>
         <ul>
-          <li>全プロバイダーはシングルショット（1 リクエスト 1 プロセス）。stdin 型の CLI はプロンプトを stdin に書き込み、EOF で実行を始めます。</li>
-          <li>起動時に引数（システムプロンプトやモデル指定）が必要な Antigravity / Claude / OpenCode / dsh / Copilot は都度起動します。プロンプトとシステムプロンプトを両方 stdin で受け取れる Codex などだけ、次のリクエスト用のプロセスを予熱プールで先に起動しておきます。</li>
-          <li>同時実行は <code>MaxConcurrentProcesses</code>（設定値 6）で上限を設け、バックグラウンド処理には別枠（<code>MaxConcurrentBackgroundProcesses</code>、設定値 4）を用意しています。</li>
-          <li>権限は実行プロファイルで分けています。管理者は <code>ExecutionProfile.Workspace</code>（書き込み可）、それ以外は <code>ExecutionProfile.ReadOnly</code> を必ず付けます。正規表現でのチェックには頼りません。</li>
+          <li>1 リクエストにつき 1 プロセス。同時実行は 6、バックグラウンドは 4 までに制限しています。事前起動（ウォームプール）に対応するのは Codex のみです。</li>
+          <li>管理者は書き込み可能な <code>Workspace</code>、それ以外は <code>ReadOnly</code> で CLI を起動します。権限は正規表現ではなく、この実行プロファイルで分けています。</li>
         </ul>
-
-        <h3>4.4 記憶とアシスタント機能</h3>
+        <h3>3.4 記憶とアシスタント</h3>
         <ul>
-          <li><strong>長期記憶：</strong><code>memory/user_{id}/*.md</code> が正本、DB の <code>LongTermMemories</code> は検索用のミラーです。SQLite FTS5（trigram）に、任意でベクトル検索（ローカルの埋め込みサーバー）を加え、RRF で順位を融合します。「先週」「2026-10」のような時間の表現も解釈します。</li>
-          <li><strong>自動統合：</strong>応答のあと、記憶すべき事実を抽出し、似た既存の記憶とマージします（裏付け回数 <code>EvidenceCount</code> を加算）。</li>
-          <li><strong>アシスタント操作：</strong>応答に含まれる <code>&lt;tool_call&gt;</code> から ToDo 作成・メモ保存・記憶保存を実行します。期限付き ToDo は <code>ReminderService</code> が Web Push で通知します。</li>
+          <li>長期記憶は <code>memory/user_{id}/*.md</code> が正本です。SQLite FTS5 とベクトル検索を RRF で組み合わせて検索し、応答のたびに新しい事実を抽出・統合します。</li>
+          <li>応答中の <code>&lt;tool_call&gt;</code> から ToDo・メモ・記憶を登録し、期限が来たら Web Push でリマインドします。</li>
         </ul>
-
-        <h3>4.5 応答を途中で切らない</h3>
-        <p>CLI に長い作業を任せると、「AI が自分で再起動を実行して応答ごと消える」「CLI が途中報告だけで終わる」といった切れ方が起きます。これを 4 段で防いでいます。</p>
+        <h3>3.5 応答を途中で切らない</h3>
+        <p>AI が自分で再起動を実行して応答が消えたり、「実行中です」だけで終わったりしないよう、4 つの仕組みで防いでいます。</p>
         <div class="grid-2">
-          <div class="card"><h4>遅延再起動</h4><p><code>./restart.sh</code> はビルド後に <code>.restart-requested</code> を置くだけ。<code>DeferredRestartService</code> が進行中の応答がなくなるのを待って自分で終了し、systemd が起動し直します（確認 3 秒ごと、最長 30 分で強制）。AI が実行しても自分の応答は切れません</p></div>
-          <div class="card"><h4>中断の明示</h4><p>停止時は <code>ShutdownCoordinator</code> が実行中の CLI を止め、途中までの応答を「中断されました」の注記付きで保存し、Web Push で通知します（保存は最大 20 秒待機）。停止による失敗は降格にもモデル障害にも数えません</p></div>
-          <div class="card"><h4>完了ルール</h4><p>システムプロンプトに <code>completion.md</code> を注入し、「途中報告で終わらない」「restart.sh の後は待たずに終える」ことを指示します</p></div>
-          <div class="card"><h4>自動続行</h4><p>それでも「実行中です、お待ちください」のような短い途中報告（既定 200 文字以内）だけで終わった場合、<code>ProgressOnlyReplyDetector</code> が検知して 1 回だけ続きを依頼し、結果をつなげます</p></div>
+          <div class="card"><h4>遅延再起動</h4><p><code>restart.sh</code> はフラグを置くだけ。進行中の応答がすべて終わってから再起動します。</p></div>
+          <div class="card"><h4>中断の明示</h4><p>停止時は途中までの応答に「中断」の注記を付けて保存し、Web Push で知らせます。</p></div>
+          <div class="card"><h4>完了ルール</h4><p>「途中報告で終わらない」「再起動後は待たない」ことをプロンプトで指示します。</p></div>
+          <div class="card"><h4>自動続行</h4><p>短い途中報告だけで終わった場合は、1 回だけ自動で続きを依頼します。</p></div>
         </div>
 
-        <h2 id="ja-s5">4. そのほかの主要機能</h2>
-        <div class="grid-2">
-          <div class="card"><h4>マルチセッション・バックグラウンド実行</h4><p>セッションごとに CLI / モデルを選べ、画面を閉じてもサーバー側で最後まで実行。完了は Web Push で通知</p></div>
-          <div class="card"><h4>ワークスペース連携</h4><p>プロジェクト単位の作業ディレクトリとシステムプロンプト・優先プロバイダー設定、許可ルート内に限定した Web ファイルマネージャー、添付ファイル</p></div>
-          <div class="card"><h4>会話の圧縮</h4><p>長い会話は引き継ぎメモ形式に要約し、プロバイダーごとの文脈予算に収める</p></div>
-        </div>
-
-        <h2 id="ja-s6">5. VPS に置くと何ができるか</h2>
-        <div class="grid-2">
-          <div class="card"><h4>🧑‍💼 自分専用の個人アシスタント</h4><p>長期記憶・ToDo・メモ・リマインダー・Web Push がそろっているので、OpenAI の dots や Meta の Muse のような「自分を覚えていて、いつでも呼び出せるアシスタント」を自前で持てます。データはすべて自分の VPS に残ります。</p></div>
-          <div class="card"><h4>🚀 AI に開発・デプロイ・公開・保守を任せる</h4><p>管理者として使えば、CLI は VPS 上のプロジェクトディレクトリでコードを書き、ビルド・テストし、systemd と Caddy で公開するところまで実行できます。</p></div>
-        </div>
+        <h2 id="ja-s4">4. VPS での自律運用</h2>
+        <p>管理者として使えば、スマホから指示するだけで AI が VPS 上でコードを書き、テスト・ビルドして、systemd + Caddy で公開まで行います。本サイト（0101.click）もこの流れで開発・運用しています。長期記憶・ToDo・リマインダーもあるので、普段使いの個人アシスタントにもなります。</p>
         <div class="diagram-box">
           <svg viewBox="0 0 840 230" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="VPS as AI dev platform">
             <defs><marker id="arrow2-ja" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="#64748b" /></marker></defs>
@@ -621,86 +595,65 @@
             <path d="M 738 140 C 738 200, 500 200, 420 200 C 300 200, 246 200, 246 146" fill="none" stroke="#f59e0b" stroke-width="2" stroke-dasharray="5 4" marker-end="url(#arrow2-ja)" />
             <text x="480" y="218" text-anchor="middle" font-size="10.5" font-weight="600" fill="#b45309">監視 → メール通知 → AI に修正依頼（保守ループ）</text>
           </svg>
-          <div class="diagram-caption">図2: スマホからの指示で AI が開発・デプロイ・公開・保守まで行う流れ</div>
+          <div class="diagram-caption">図4: スマホからの指示で、開発から公開・保守まで</div>
         </div>
-        <p>この VPS では、本サイト（0101.click）を含む複数の Web アプリ・サービスがこの流れで開発・デプロイ・保守されています。</p>
 
-        <h2 id="ja-s7">6. 通知</h2>
+        <h2 id="ja-s5">5. 通知とセキュリティ</h2>
         <ul>
-          <li>アプリ内：<strong>Web Push</strong>（応答完了・リマインダー）。VAPID 鍵は <code>appsettings.Local.json</code> に置きます。</li>
-          <li>VPS 運用側：監視とバックアップの<strong>メール通知</strong>。</li>
-          <li>Slack / LINE / Telegram などの SNS 連携は、現時点ではありません。</li>
+          <li><strong>通知：</strong>アプリは Web Push（応答完了・リマインダー）、VPS の監視とバックアップはメール。SNS 連携は今のところありません。</li>
+          <li><strong>認証：</strong>Cookie + BCrypt、Passkey（WebAuthn）。Origin を照合する CSRF 対策。</li>
+          <li><strong>権限：</strong>ファイル操作は許可したディレクトリ内に限定し、非管理者は読み取り専用。</li>
+          <li><strong>秘密情報：</strong>本番 DB や鍵はリポジトリの外に置くため、OSS として公開しても漏れません。</li>
         </ul>
 
-        <h2 id="ja-s8">7. セキュリティ</h2>
+        <h2 id="ja-s6">6. 強みとトレードオフ</h2>
+        <div class="pros-box"><h3>✅ 強み</h3>
         <ul>
-          <li>Cookie 認証 + BCrypt、Passkey（WebAuthn / FIDO2）。</li>
-          <li>Origin / Referer を照合する CSRF ミドルウェア。</li>
-          <li>ファイル操作は <code>SafePathResolver</code> で <code>FileManager:AllowedRoots</code> の内側に限定。</li>
-          <li>非管理者は読み取り専用の実行プロファイル。</li>
-          <li>本番 DB・VAPID 鍵・ローカルパスはリポジトリの外（systemd の環境変数と <code>appsettings.Local.json</code>）に置くので、OSS として公開しても秘密情報が混ざりません。</li>
+          <li>サブスク枠・無料モデル・ローカル LLM で API 費用を抑えられる</li>
+          <li>SSH 不要で、スマホだけで完結する</li>
+          <li>特定のモデルやベンダーに縛られない</li>
+          <li>VPS 上のコードを直接扱えるので、開発・運用まで任せられる</li>
+          <li>単一プロセス + SQLite なので、小さな VPS でも動き、移植もしやすい</li>
         </ul>
-
-        <h2 id="ja-s9">8. 強み</h2>
-        <div class="pros-box"><h3>✅ CLI ベース × セルフホスト構成の利点</h3>
-          <ul>
-          <li><strong>コスト効率：</strong>サブスクの CLI 枠、OpenCode の無料モデル、ローカルモデルを横断して使え、従量課金は必要な分だけ。</li>
-          <li><strong>SSH 不要・スマホで完結：</strong>ブラウザを開くだけで VPS 上の CLI を操作し、結果は通知で受け取れる。</li>
-          <li><strong>ベンダーロックインの回避：</strong>単一モデルに依存せず、用途に応じた使い分けと、障害・枠切れ時の自動フォールバックが効く。</li>
-          <li><strong>VPS 環境と直結：</strong>CLI が VPS 上のリポジトリやツールに直接触れるので、チャットにとどまらず開発・デプロイ・運用の手足になる。</li>
-          <li><strong>データ主権と軽量運用：</strong>会話・記憶・ベクトルはすべて自分の SQLite に収まり、小さな VPS でも動く。</li>
-          <li><strong>言語に依存しない設計：</strong>構造が単純なので、.NET 以外の言語にも移植しやすい。</li>
+        </div>
+        <div class="cons-box"><h3>⚠️ トレードオフ</h3>
+        <ul>
+          <li>毎回プロセスを起動するため、API 直結より応答開始が数秒遅い</li>
+          <li>上流 CLI の仕様が変わると Adapter の修正が必要</li>
+          <li>個人向けの CLI 枠が前提なので、多人数の商用運用には向かない</li>
+          <li>VPS 1 台 + SQLite のため、水平スケールはできない</li>
         </ul>
         </div>
 
-        <h2 id="ja-s10">9. 弱み・トレードオフ</h2>
-        <div class="cons-box"><h3>⚠️ 割り切っている点とリスク</h3>
-          <ul>
-          <li><strong>初回応答の遅延：</strong>リクエストごとにプロセスを起動するので、HTTP API 直結より初動が数秒遅くなりやすい。</li>
-          <li><strong>上流 CLI の仕様変更：</strong>CLI のアップデートで引数や出力形式が変わると、Adapter / Parser の修正が必要。</li>
-          <li><strong>利用規約・レート制限：</strong>個人向けの CLI 枠に依存するので、大人数のマルチテナント商用運用には向かない。サブスクの規約や無料枠も変わることがある。</li>
-          <li><strong>セキュリティ境界の責任：</strong>VPS 上で CLI を実行する以上、認証・HTTPS・許可ルート・ExecutionProfile の設定ミスは影響が大きい。</li>
-          <li><strong>通知チャネルが少ない：</strong>Web Push とメールのみ。</li>
-          <li><strong>単一ノード前提：</strong>1 台の VPS + SQLite なので、水平スケールや多人数での同時利用には向かない。</li>
-          <li><strong>メタデータの限界：</strong>API ほど厳密なトークン数や構造化出力が取れない場面がある。</li>
-        </ul>
-        </div>
-
-        <h2 id="ja-s11">10. まとめ</h2>
-        <p>Hyperion は、VPS を個人の全ライフサイクル自律型 AI 開発・運用ハブ（個人版 OpenAI dots / Meta Muse）とし、SSH なしで Web / モバイルから最小コストで複数の AI CLI・モデルを操るための軽量中継層です。会話の文脈をアプリ側に持つことで、同じタスクの途中でも CLI を自由に乗り換えられ、枠切れ時の自動降格も自然に実現できます。さらに VPS に常駐させることで、日常の個人アシスタントとしても、サイトやサービスを AI に自律開発・運用させる基盤としても機能します。</p>
-        <p>向いているのは、<strong>VPS と複数の AI CLI（Antigravity / Claude Code / Codex / Copilot / OpenCode / DeepSeek）やローカルモデルを持ち、API 費用を抑えながらスマホや PC から使いたい開発者</strong>です。一方、ミリ秒単位の低レイテンシや大規模な商用マルチテナント運用が必要なら、公式 API ベースの構成を選ぶ方が適切です。</p>
-
+        <h2 id="ja-s7">7. まとめ</h2>
+        <p>Hyperion は、VPS と複数の AI CLI を持つ開発者が、API 費用を抑えながらスマホや PC から AI に開発・運用を任せるための軽量ハブです。会話の文脈をアプリ側で持つので、タスクの途中でも CLI を自由に乗り換えられます。</p>
       </div>
 
       <div data-lang="zh">
         <h1>VPS 常驻自主 AI 研发平台「Hyperion」的设计与实现</h1>
         <p class="tagline"><strong>One Hub. Every AI CLI. Always On.</strong> — 一个中枢，调度所有 AI CLI，全天候常驻。</p>
         <div class="meta-tags"><span class="tag">#ASPNETCore</span><span class="tag">#SQLite</span><span class="tag">#AntigravityCLI</span><span class="tag">#ClaudeCode</span><span class="tag">#OpenCode</span><span class="tag">#DeepSeek</span><span class="tag">#SelfHosted</span><span class="tag">#PWA</span></div>
-        <div class="repo-bar"><span>📦 开源仓库（公开版）</span><a href="https://github.com/riangone/ai-chat" target="_blank" rel="noopener noreferrer">https://github.com/riangone/ai-chat ↗</a></div>
+        <div class="repo-bar"><span>📦 开源仓库</span><a href="https://github.com/riangone/ai-chat" target="_blank" rel="noopener noreferrer">https://github.com/riangone/ai-chat ↗</a></div>
         <nav class="toc"><div class="toc-title">目录</div><ul>
-            <li><a href="#zh-s2">1. 整体架构与设计思路</a></li>
-            <li><a href="#zh-s3">2. 支持的提供商与接入方式</a></li>
-            <li><a href="#zh-s4">3. 核心设计</a></li>
-            <li><a href="#zh-s5">4. 其他主要功能</a></li>
-            <li><a href="#zh-s6">5. 部署在 VPS 上能做什么</a></li>
-            <li><a href="#zh-s7">6. 通知</a></li>
-            <li><a href="#zh-s8">7. 安全</a></li>
-            <li><a href="#zh-s9">8. 优势</a></li>
-            <li><a href="#zh-s10">9. 劣势与权衡</a></li>
-            <li><a href="#zh-s11">10. 总结</a></li>
+            <li><a href="#zh-s1">1. 整体架构</a></li>
+            <li><a href="#zh-s2">2. 支持的提供商</a></li>
+            <li><a href="#zh-s3">3. 核心设计</a></li>
+            <li><a href="#zh-s4">4. 在 VPS 上自主运维</a></li>
+            <li><a href="#zh-s5">5. 通知与安全</a></li>
+            <li><a href="#zh-s6">6. 优势与权衡</a></li>
+            <li><a href="#zh-s7">7. 总结</a></li>
         </ul></nav>
 
-        <div class="callout"><div class="callout-title">核心理念（Concept）</div><strong>“将 VPS 打造为个人的全生命周期自主 AI 研发与运维中枢（类似个人版 OpenAI dots / Meta Muse），通过 Web / 移动端以最低成本调度各类 AI CLI 与模型。”</strong><br/>本项目的架构与设计思想，凝聚为以下四大核心维度（4 大支柱）：</div>
+        <div class="callout"><div class="callout-title">核心理念</div><strong>把 VPS 变成「专属于自己的自主 AI 研发与运维中枢」。</strong>在网页或手机上，以最低成本切换使用多款 AI CLI 与模型（目标是个人版的 OpenAI dots / Meta Muse）。</div>
         <div class="grid-2">
-          <div class="card"><h4>1. 消除操作摩擦<br/>（免 SSH 与全平台移动化）</h4><p>摆脱终端与 SSH 的环境依赖。通过 Web / PWA，支持关掉页面也能在服务器端跑完的后台执行、SSE 实时流式响应、中断保护、Web Push 与邮件通知，在手机上也能平稳持续推进任务。</p></div>
-          <div class="card"><h4>2. 成本与配额最优化<br/>（多 CLI 调度与无缝平替）</h4><p>纯商业 API 费用昂贵，单一 CLI 容易遭遇配额耗尽（Rate Limit）。将已订阅的 CLI 额度（Claude Pro、Codex 等）、免费额度（OpenCode 免费模型、Antigravity CLI）、按量付费 API（DeepSeek API）与本地模型混合组网，<strong>支持单任务内随时任意切换 Provider，并由自动降级链自律接力</strong>。</p></div>
-          <div class="card"><h4>3. 从“问答机器人”走向<br/>“全自主研发与运维助手”</h4><p>拒绝隔离受限的无意义对话。赋予 AI 在 VPS 宿主环境中的受控执行权（Workspace / ReadOnly 权限体系）、项目工作区、受限文件管理与长期记忆沉淀（FTS5 + Vector）。直接在 VPS 上完成代码生成、测试构建、systemd / Caddy 上线发布（如 0101.click）与巡检运维。</p></div>
-          <div class="card"><h4>4. 架构哲学：轻量、独立、高数据主权</h4><p>拒绝过度工程与重型消息队列，以 ASP.NET Core 10 Minimal API + SQLite + Caddy 单进程、极低资源开销稳定运行。易于移植至 Go、Rust、Python、Node.js 等其他技术栈。生产数据库与机密密钥同代码仓库严格物理隔离，确保绝对的数据主权。</p></div>
+          <div class="card"><h4>1. 免 SSH，随时随地</h4><p>浏览器 / PWA 即可操作；关掉页面任务照常跑完，完成后 Web Push 通知。</p></div>
+          <div class="card"><h4>2. 压低成本</h4><p>订阅 CLI 额度、免费模型、API、本地 LLM 可在同一会话中切换；额度用完自动降级。</p></div>
+          <div class="card"><h4>3. 研发运维全托管</h4><p>AI 直接修改 VPS 上的代码，完成测试、构建和上线。</p></div>
+          <div class="card"><h4>4. 轻量，数据自主</h4><p>ASP.NET Core 10 + SQLite 单进程，所有数据都留在自己的 VPS 上。</p></div>
         </div>
 
-        <h2 id="zh-s2">1. 整体架构与设计思路</h2>
-        <p>面向个人使用，不引入微服务和消息队列，采用 <strong>ASP.NET Core 10 Minimal API + EF Core / SQLite + HTMX / Tailwind / DaisyUI</strong> 的单进程结构，前面由 Caddy 终结 HTTPS。虽然用 .NET 实现，但结构就是「Web 网关 + 子进程执行 + SSE 推送 + SQLite」，<strong>可以方便地移植到 Go / Node.js / Python / Rust 等其他语言</strong>。</p>
-        <p>端点分成 12 个模块（认证、聊天、记忆、技能、CLI、项目、ToDo、笔记、文件、通知、附件、输入历史），回复通过 SSE 流式输出。还有关掉页面也会继续的“后台执行”，完成后会收到 Web Push。</p>
+        <h2 id="zh-s1">1. 整体架构</h2>
+        <p>面向个人使用，不引入微服务或消息队列，采用 <strong>ASP.NET Core 10 Minimal API + EF Core / SQLite + HTMX</strong> 的单进程架构，HTTPS 由前置的 Caddy 处理。整体只有「Web 网关 + CLI 子进程 + SSE + SQLite」，也很容易用 Go、Python 等语言重写。</p>
         <div class="diagram-box">
           <svg viewBox="0 0 840 400" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Hyperion topology">
             <defs><marker id="arrow-zh" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="#64748b" /></marker></defs>
@@ -760,35 +713,33 @@
             <rect x="646" y="302" width="168" height="30" rx="6" fill="#fff" stroke="#a7f3d0" stroke-dasharray="4 3" /><text x="730" y="321" text-anchor="middle" font-size="11" font-weight="600" fill="#064e3b">LM Studio / llama.cpp</text>
             <text x="730" y="358" text-anchor="middle" font-size="10" fill="#047857">直接访问 VPS 上的代码</text>
           </svg>
-          <div class="diagram-caption">图1：客户端 ⇄ VPS ⇄ 多个 AI CLI / DeepSeek / 本地模型 的整体结构</div>
+          <div class="diagram-caption">图1：整体架构（客户端 ⇄ VPS ⇄ AI CLI / API / 本地模型）</div>
         </div>
-        <h2 id="zh-s3">2. 支持的提供商与接入方式</h2>
-        <p>CLI 以子进程方式调用，OpenAI 兼容的 HTTP API 直接调用。每个聊天、每个会话都可以切换提供商和模型。</p>
+
+        <h2 id="zh-s2">2. 支持的提供商</h2>
         <div class="provider-group">
           <div class="provider-group-title">CLI（订阅额度 / 免费额度）</div>
           <ul class="provider-list">
-            <li><span class="provider-name"><code>antigravity</code>（agy）</span><span class="provider-desc">默认。用 <code>antigravity models</code> 自动获取模型列表，额度用完时换别的模型重试</span></li>
-            <li><span class="provider-name"><code>claude</code> / <code>claudecode</code></span><span class="provider-desc">Claude Code，使用订阅额度。系统提示词通过 <code>--system-prompt</code> 传入</span></li>
-            <li><span class="provider-name"><code>codex</code></span><span class="provider-desc">OpenAI Codex CLI，使用订阅额度</span></li>
-            <li><span class="provider-name"><code>opencode</code></span><span class="provider-desc"><strong>有免费模型</strong>（默认 <code>opencode/deepseek-v4.1-flash-free</code>，另有 GLM、MiMo 等）</span></li>
-            <li><span class="provider-name"><code>dsh</code></span><span class="provider-desc">DeepSeek Harness。<code>dsh --profile headless --json</code></span></li>
+            <li><span class="provider-name"><code>antigravity</code>（agy）</span><span class="provider-desc">默认。自动获取模型列表，额度用完时换模型重试</span></li>
+            <li><span class="provider-name"><code>claude</code></span><span class="provider-desc">Claude Code（订阅额度）</span></li>
+            <li><span class="provider-name"><code>codex</code></span><span class="provider-desc">OpenAI Codex CLI（订阅额度）</span></li>
+            <li><span class="provider-name"><code>opencode</code></span><span class="provider-desc"><strong>提供免费模型</strong>（默认 <code>deepseek-v4.1-flash-free</code>）</span></li>
+            <li><span class="provider-name"><code>dsh</code></span><span class="provider-desc">DeepSeek Harness（headless 模式）</span></li>
             <li><span class="provider-name"><code>copilot</code></span><span class="provider-desc">GitHub Copilot CLI</span></li>
           </ul>
         </div>
         <div class="provider-group">
           <div class="provider-group-title">HTTP API / 本地模型</div>
           <ul class="provider-list">
-            <li><span class="provider-name"><code>deepseek</code></span><span class="provider-desc">直连 DeepSeek API（SSE），支持动态获取模型和思考模式</span></li>
-            <li><span class="provider-name"><code>lmstudio</code> / <code>llamacpp</code></span><span class="provider-desc">本地模型（OpenAI 兼容 <code>/v1/chat/completions</code>），完全本地、无额外费用</span></li>
+            <li><span class="provider-name"><code>deepseek</code></span><span class="provider-desc">直连 DeepSeek API（SSE）</span></li>
+            <li><span class="provider-name"><code>lmstudio</code> / <code>llamacpp</code></span><span class="provider-desc">本地模型（OpenAI 兼容，零费用）</span></li>
           </ul>
         </div>
-        <div class="callout"><div class="callout-title">DeepSeek</div>DeepSeek 有三种用法：<strong>dsh CLI（官方 Harness 的 headless 模式）、DeepSeek API（HTTP 直连、流式输出）、OpenCode 的免费模型</strong>。前两种需要 API Key，OpenCode 用免费额度。</div>
-        <p>各 CLI 的差异（参数、走 stdin 还是参数、JSON 输出格式）都封装在 <code>IProviderAdapter</code> 和 <code>ICliOutputParser</code> 里。参数列表由 <code>ProviderAdapterGoldenTests</code> 按字节固定，意外的改动会被测试发现。</p>
+        <p>DeepSeek 可通过 dsh、API、OpenCode 免费模型三种方式使用。各 CLI 的差异封装在 <code>IProviderAdapter</code> / <code>ICliOutputParser</code> 中，参数由黄金测试锁定。</p>
 
-        <h2 id="zh-s4">3. 核心设计</h2>
-        <h3>4.1 在同一个聊天中途切换提供商</h3>
-        <p>在一个聊天（任务）进行到一半时，也可以随意切换 CLI、API 和模型，接着干活。</p>
-        <p>能做到这一点，是因为<strong>对话历史保存在应用自己的数据库里，而不是 CLI 的会话里</strong>。每个请求都会启动一个新的 CLI 进程，提示词里每次都注入从数据库拼出来的历史、长期记忆和项目设置。换成哪个 CLI，拿到的都是同样的上下文。</p>
+        <h2 id="zh-s3">3. 核心设计</h2>
+        <h3>3.1 会话中途切换提供商</h3>
+        <p>会话历史保存在<strong>应用的数据库</strong>里，而不是 CLI 自己的会话中。每次请求都会启动新的 CLI 进程，并从数据库注入历史、长期记忆和项目设置，所以中途换成别的 CLI，上下文也不会断。长对话会自动压缩成交接摘要。</p>
         <div class="diagram-box">
           <svg viewBox="0 0 840 330" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="provider switching sequence">
             <defs><marker id="arrow3-zh" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="#64748b" /></marker></defs>
@@ -806,11 +757,9 @@
             <line x1="420" y1="260" x2="696" y2="260" stroke="#64748b" stroke-width="1.8" marker-end="url(#arrow3-zh)" /><text x="560" y="254" text-anchor="middle" font-size="11" font-weight="600" fill="#475569">读取同一份历史</text>
             <path d="M 420 294 L 470 294 L 470 308 L 424 308" fill="none" stroke="#f59e0b" stroke-width="1.8" marker-end="url(#arrow3-zh)" /><text x="480" y="305" font-size="11" font-weight="600" fill="#b45309">启动 codex 接着回复</text>
           </svg>
-          <div class="diagram-caption">图3：历史在数据库里，中途换 CLI 也能接着同样的上下文继续</div>
+          <div class="diagram-caption">图2：历史保存在数据库中，换 CLI 也能沿用同一上下文</div>
         </div>
-        <p>长对话会由 <code>ConversationCompactionService</code> 压缩成“交接备忘”格式（Goal / Constraints / Decisions / Tried / Current state / Open items），切换后的模型也能知道之前的来龙去脉。</p>
-
-        <h3>4.2 自动降级</h3>
+        <h3>3.2 自动降级</h3>
         <div class="diagram-box">
           <svg viewBox="0 0 840 120" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="fallback chain">
             <defs><marker id="arrow4-zh" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="#64748b" /></marker></defs>
@@ -825,52 +774,34 @@
             <rect x="700" y="30" width="130" height="46" rx="8" fill="#ecfdf5" stroke="#6ee7b7" /><text x="765" y="58" text-anchor="middle" font-size="12.5" font-weight="700" fill="#0f172a">dsh</text>
             <text x="420" y="104" text-anchor="middle" font-size="11" font-weight="600" fill="#b45309">失败或额度用完时切到下一个提供商（降级会显示在回复开头）</text>
           </svg>
-          <div class="diagram-caption">图4：默认降级顺序</div>
+          <div class="diagram-caption">图3：默认降级顺序</div>
         </div>
         <ul>
-          <li><code>ResilientCliExecutor</code> 统计失败次数，连续失败超过 <code>FailureThreshold</code>（3 次）或检测到额度用完的提供商会冷却一段时间（一般 300 秒，额度用完 900 秒）。</li>
-          <li>顺序由 <code>AiSettings:Resilience:FallbackChain</code> 决定（默认 <code>antigravity → claude → codex → opencode → dsh</code>），降级会显示在回复开头。</li>
-          <li>Antigravity 检测到 429 / <code>RESOURCE_EXHAUSTED</code> 时，会<strong>按模型</strong>切换到别的模型。</li>
-          <li>针对 opencode 这种可能一直不输出就卡住的 CLI，有无输出看门狗（<code>FirstOutputTimeoutSeconds</code>，opencode 为 180 秒）。</li>
+          <li>连续失败 3 次或额度耗尽时，该提供商进入冷却（通常 300 秒，额度耗尽时 900 秒），请求转给下一个；发生降级时会在回复开头提示。</li>
+          <li>Antigravity 遇到 429 / <code>RESOURCE_EXHAUSTED</code> 时，先在同一 CLI 内换模型。</li>
+          <li>针对可能无输出卡住的 CLI，设有无输出看门狗（opencode 为 180 秒）。</li>
         </ul>
-        <p>降级和 4.1 是同一套机制，所以降级后的 CLI 也能直接接上之前的上下文。</p>
-
-        <h3>4.3 进程管理</h3>
+        <h3>3.3 进程管理与权限</h3>
         <ul>
-          <li>所有提供商都是单次执行（一个请求一个进程）。stdin 型 CLI 把提示词写进 stdin，收到 EOF 后开始执行。</li>
-          <li>启动时就需要参数（系统提示词或模型）的 Antigravity / Claude / OpenCode / dsh / Copilot 每次现启动。只有能从 stdin 同时接收提示词和系统提示词的 Codex 等，才会用预热池提前启动下一个请求要用的进程。</li>
-          <li>并发由 <code>MaxConcurrentProcesses</code>（配置值 6）限制，后台任务另有单独的额度（<code>MaxConcurrentBackgroundProcesses</code>，配置值 4）。</li>
-          <li>权限用执行配置区分：管理者一定带 <code>ExecutionProfile.Workspace</code>（可写），其他人一定带 <code>ExecutionProfile.ReadOnly</code>，不靠正则表达式检查。</li>
+          <li>一个请求一个进程；并发上限 6，后台任务上限 4。预热池仅 Codex 支持。</li>
+          <li>管理员以可写的 <code>Workspace</code> 运行 CLI，其他用户一律 <code>ReadOnly</code>。权限靠执行配置隔离，而不是正则过滤。</li>
         </ul>
-
-        <h3>4.4 记忆与助手功能</h3>
+        <h3>3.4 记忆与助手</h3>
         <ul>
-          <li><strong>长期记忆：</strong><code>memory/user_{id}/*.md</code> 是正本，数据库里的 <code>LongTermMemories</code> 是用于搜索的镜像。在 SQLite FTS5（trigram）的基础上，可选加入向量检索（本地 embedding 服务器），用 RRF 融合排序。也能理解“上周”“2026-10”这类时间表达。</li>
-          <li><strong>自动整合：</strong>每次回复后提取值得记住的事实，与相似的已有记忆合并（累加佐证次数 <code>EvidenceCount</code>）。</li>
-          <li><strong>助手操作：</strong>根据回复里的 <code>&lt;tool_call&gt;</code> 创建待办、保存笔记、保存记忆。有截止时间的待办由 <code>ReminderService</code> 用 Web Push 提醒。</li>
+          <li>长期记忆以 <code>memory/user_{id}/*.md</code> 为准，结合 SQLite FTS5 与向量检索（RRF 融合）；每次回复后自动提取并合并新事实。</li>
+          <li>回复中的 <code>&lt;tool_call&gt;</code> 可创建待办、笔记和记忆，到期由 Web Push 提醒。</li>
         </ul>
-
-        <h3>4.5 回复不半途中断</h3>
-        <p>让 CLI 跑长任务时，会出现“AI 自己执行重启，连同回复一起消失”“CLI 只汇报了一句进度就结束”之类的中断。为此做了四层防护：</p>
+        <h3>3.5 回复不中断</h3>
+        <p>为防止 AI 自己执行重启导致回复丢失，或只回一句「正在执行」就结束，设置了 4 道保障。</p>
         <div class="grid-2">
-          <div class="card"><h4>延迟重启</h4><p><code>./restart.sh</code> 构建后只放一个 <code>.restart-requested</code> 标记。<code>DeferredRestartService</code> 等到没有进行中的回复后自行退出，由 systemd 重新拉起（每 3 秒检查一次，最长等 30 分钟后强制重启）。AI 自己执行也不会切断自己的回复</p></div>
-          <div class="card"><h4>明确标注中断</h4><p>停机时 <code>ShutdownCoordinator</code> 终止正在运行的 CLI，把已生成的部分加上“回复被中断”的提示保存，并发送 Web Push（保存最多等 20 秒）。停机造成的失败既不计入降级，也不记为模型故障</p></div>
-          <div class="card"><h4>完成规则</h4><p>在系统提示词中注入 <code>completion.md</code>，要求“不以进度说明结尾”“执行 restart.sh 后不等待、直接结束”</p></div>
-          <div class="card"><h4>自动续问</h4><p>如果仍然只回了一句“正在运行，请稍等”这类简短进度说明（默认 200 字以内）就结束，<code>ProgressOnlyReplyDetector</code> 会识别出来，自动续问一次并把结果接上</p></div>
+          <div class="card"><h4>延迟重启</h4><p><code>restart.sh</code> 只写一个标记，等所有回复结束后才重启。</p></div>
+          <div class="card"><h4>中断标注</h4><p>停机时保存已生成的内容并标注「已中断」，通过 Web Push 通知。</p></div>
+          <div class="card"><h4>完成规则</h4><p>在提示词中要求「不以进度汇报结尾」「执行重启后不等待」。</p></div>
+          <div class="card"><h4>自动续跑</h4><p>如果只返回简短的进度提示，自动追加一次「继续」请求。</p></div>
         </div>
 
-        <h2 id="zh-s5">4. 其他主要功能</h2>
-        <div class="grid-2">
-          <div class="card"><h4>多会话・后台执行</h4><p>每个会话可单独选择 CLI / 模型；关掉页面后服务器端也会执行到底，完成后用 Web Push 通知</p></div>
-          <div class="card"><h4>工作区集成</h4><p>按项目设置工作目录、系统提示词和首选提供商；只能访问允许目录的 Web 文件管理器；附件</p></div>
-          <div class="card"><h4>对话压缩</h4><p>长对话压缩成交接备忘格式，控制在各提供商的上下文预算之内</p></div>
-        </div>
-
-        <h2 id="zh-s6">5. 部署在 VPS 上能做什么</h2>
-        <div class="grid-2">
-          <div class="card"><h4>🧑‍💼 自己专属的个人助手</h4><p>长期记忆、待办、笔记、提醒和 Web Push 都有，可以自建一个像 OpenAI 的 dots、Meta 的 Muse 那样“记得你、随时能叫出来”的助手。所有数据都留在自己的 VPS 上。</p></div>
-          <div class="card"><h4>🚀 让 AI 开发、部署、上线和维护</h4><p>以管理者身份使用时，CLI 可以在 VPS 上的项目目录里写代码、构建、测试，一直做到用 systemd 和 Caddy 发布上线。</p></div>
-        </div>
+        <h2 id="zh-s4">4. 在 VPS 上自主运维</h2>
+        <p>以管理员身份使用时，只需在手机上下指令，AI 就会在 VPS 上写代码、测试、构建，并通过 systemd + Caddy 上线。本站（0101.click）就是这样开发和运维的。加上长期记忆、待办和提醒，它也是日常的个人助手。</p>
         <div class="diagram-box">
           <svg viewBox="0 0 840 230" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="VPS as AI dev platform">
             <defs><marker id="arrow2-zh" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="#64748b" /></marker></defs>
@@ -884,86 +815,65 @@
             <path d="M 738 140 C 738 200, 500 200, 420 200 C 300 200, 246 200, 246 146" fill="none" stroke="#f59e0b" stroke-width="2" stroke-dasharray="5 4" marker-end="url(#arrow2-zh)" />
             <text x="480" y="218" text-anchor="middle" font-size="10.5" font-weight="600" fill="#b45309">监控 → 邮件通知 → 让 AI 修复（维护闭环）</text>
           </svg>
-          <div class="diagram-caption">图2：从手机下指令，AI 完成开发、部署、上线与维护</div>
+          <div class="diagram-caption">图4：从手机下指令，到开发、上线与维护</div>
         </div>
-        <p>这台 VPS 上，包括本站（0101.click）在内的多个 Web 应用和服务，都是按这个流程开发、部署和维护的。</p>
 
-        <h2 id="zh-s7">6. 通知</h2>
+        <h2 id="zh-s5">5. 通知与安全</h2>
         <ul>
-          <li>应用内：<strong>Web Push</strong>（回复完成、提醒）。VAPID 密钥放在 <code>appsettings.Local.json</code>。</li>
-          <li>VPS 运维侧：监控和备份的<strong>邮件通知</strong>。</li>
-          <li>目前没有 Slack / LINE / Telegram 等 SNS 集成。</li>
+          <li><strong>通知：</strong>应用内用 Web Push（回复完成、提醒），VPS 监控与备份用邮件；暂无 SNS 集成。</li>
+          <li><strong>认证：</strong>Cookie + BCrypt、Passkey（WebAuthn），并校验 Origin 防御 CSRF。</li>
+          <li><strong>权限：</strong>文件操作限制在允许的目录内，非管理员只读。</li>
+          <li><strong>密钥：</strong>生产数据库和密钥放在仓库之外，开源发布也不会泄露。</li>
         </ul>
 
-        <h2 id="zh-s8">7. 安全</h2>
+        <h2 id="zh-s6">6. 优势与权衡</h2>
+        <div class="pros-box"><h3>✅ 优势</h3>
         <ul>
-          <li>Cookie 认证 + BCrypt，Passkey（WebAuthn / FIDO2）。</li>
-          <li>校验 Origin / Referer 的 CSRF 中间件。</li>
-          <li>文件操作经 <code>SafePathResolver</code> 限制在 <code>FileManager:AllowedRoots</code> 之内。</li>
-          <li>非管理者使用只读执行配置。</li>
-          <li>生产库、VAPID 密钥和本机路径都放在仓库外（systemd 环境变量和 <code>appsettings.Local.json</code>），作为开源项目公开也不会混入机密信息。</li>
+          <li>利用订阅额度、免费模型和本地 LLM，大幅降低 API 费用</li>
+          <li>无需 SSH，手机即可完成全部操作</li>
+          <li>不绑定单一模型或厂商</li>
+          <li>直接操作 VPS 上的代码，可托管研发与运维</li>
+          <li>单进程 + SQLite，小规格 VPS 也能跑，易于移植</li>
         </ul>
-
-        <h2 id="zh-s9">8. 优势</h2>
-        <div class="pros-box"><h3>✅ CLI + 自托管架构的优势</h3>
-          <ul>
-          <li><strong>成本效率：</strong>横跨订阅的 CLI 额度、OpenCode 免费模型和本地模型，按量付费只用必要的部分。</li>
-          <li><strong>不用 SSH，手机上就能搞定：</strong>打开浏览器就能操作 VPS 上的 CLI，结果通过通知收到。</li>
-          <li><strong>避免厂商锁定：</strong>不依赖单一模型，可以按用途分工，故障或额度用完时自动降级。</li>
-          <li><strong>直连 VPS 环境：</strong>CLI 能直接操作 VPS 上的仓库和工具，不只是聊天，还能成为开发、部署、运维的手脚。</li>
-          <li><strong>数据自主、运维轻量：</strong>对话、记忆、向量都在自己的 SQLite 里，小 VPS 也能跑。</li>
-          <li><strong>与语言无关的设计：</strong>结构简单，容易移植到 .NET 以外的语言。</li>
+        </div>
+        <div class="cons-box"><h3>⚠️ 权衡</h3>
+        <ul>
+          <li>每次都要启动进程，首字比直连 API 慢几秒</li>
+          <li>上游 CLI 更新后需要调整适配器</li>
+          <li>依赖个人 CLI 额度，不适合多人商用</li>
+          <li>单台 VPS + SQLite，无法横向扩展</li>
         </ul>
         </div>
 
-        <h2 id="zh-s10">9. 劣势与权衡</h2>
-        <div class="cons-box"><h3>⚠️ 设计取舍与风险</h3>
-          <ul>
-          <li><strong>首次响应延迟：</strong>每个请求都要启动进程，起步往往比直连 HTTP API 慢几秒。</li>
-          <li><strong>上游 CLI 规格变动：</strong>CLI 更新后参数或输出格式变了，就要改 Adapter / Parser。</li>
-          <li><strong>使用条款与速率限制：</strong>依赖面向个人的 CLI 额度，不适合多人多租户的商业运营；订阅条款和免费额度也可能变化。</li>
-          <li><strong>安全边界要自己负责：</strong>既然在 VPS 上执行 CLI，认证、HTTPS、允许目录、ExecutionProfile 的配置错误影响都很大。</li>
-          <li><strong>通知渠道少：</strong>只有 Web Push 和邮件。</li>
-          <li><strong>以单节点为前提：</strong>一台 VPS + SQLite，不适合水平扩展或多人同时使用。</li>
-          <li><strong>元数据有限：</strong>有时拿不到像 API 那样精确的 token 数或结构化输出。</li>
-        </ul>
-        </div>
-
-        <h2 id="zh-s11">10. 总结</h2>
-        <p>Hyperion 是将 VPS 打造为个人的全生命周期自主 AI 研发与运维中枢（个人版 OpenAI dots / Meta Muse），通过 Web / 移动端以最低成本调度各类 AI CLI 与模型的轻量中转层。上下文保存在应用这一侧，所以同一个任务中途也能随意换 CLI，额度用完时的自动降级也就顺理成章。常驻在 VPS 上，它既能当个人助手，也能作为让 AI 自主开发、运维站点和服务的坚实基盘。</p>
-        <p>适合的人：<strong>有 VPS、有多个 AI CLI（Antigravity / Claude Code / Codex / Copilot / OpenCode / DeepSeek）或本地模型，想压低 API 费用、从手机和电脑上使用的开发者</strong>。如果需要毫秒级的低延迟，或大规模商业多租户运营，选择基于官方 API 的架构更合适。</p>
-
+        <h2 id="zh-s7">7. 总结</h2>
+        <p>Hyperion 是一个轻量中枢：让拥有 VPS 和多款 AI CLI 的开发者在压低 API 成本的同时，从手机或电脑把研发和运维交给 AI。由于上下文保存在应用侧，任务进行到一半也能自由切换 CLI。</p>
       </div>
 
       <div data-lang="ko">
         <h1>VPS 상주 자율 AI 개발 기반 「Hyperion」의 설계와 구현</h1>
         <p class="tagline"><strong>One Hub. Every AI CLI. Always On.</strong> — 모든 AI CLI를 하나로 묶는 VPS 상주 자율 개발 허브.</p>
         <div class="meta-tags"><span class="tag">#ASPNETCore</span><span class="tag">#SQLite</span><span class="tag">#AntigravityCLI</span><span class="tag">#ClaudeCode</span><span class="tag">#OpenCode</span><span class="tag">#DeepSeek</span><span class="tag">#SelfHosted</span><span class="tag">#PWA</span></div>
-        <div class="repo-bar"><span>📦 오픈소스 저장소(공개판)</span><a href="https://github.com/riangone/ai-chat" target="_blank" rel="noopener noreferrer">https://github.com/riangone/ai-chat ↗</a></div>
+        <div class="repo-bar"><span>📦 오픈소스 저장소</span><a href="https://github.com/riangone/ai-chat" target="_blank" rel="noopener noreferrer">https://github.com/riangone/ai-chat ↗</a></div>
         <nav class="toc"><div class="toc-title">목차</div><ul>
-            <li><a href="#ko-s2">1. 전체 아키텍처와 설계 철학</a></li>
-            <li><a href="#ko-s3">2. 지원 프로바이더와 연결 방식</a></li>
-            <li><a href="#ko-s4">3. 핵심 설계</a></li>
-            <li><a href="#ko-s5">4. 그 밖의 주요 기능</a></li>
-            <li><a href="#ko-s6">5. VPS에 두면 무엇을 할 수 있나</a></li>
-            <li><a href="#ko-s7">6. 알림</a></li>
-            <li><a href="#ko-s8">7. 보안</a></li>
-            <li><a href="#ko-s9">8. 장점</a></li>
-            <li><a href="#ko-s10">9. 단점과 트레이드오프</a></li>
-            <li><a href="#ko-s11">10. 요약</a></li>
+            <li><a href="#ko-s1">1. 전체 구성</a></li>
+            <li><a href="#ko-s2">2. 지원 프로바이더</a></li>
+            <li><a href="#ko-s3">3. 핵심 설계</a></li>
+            <li><a href="#ko-s4">4. VPS에서의 자율 운영</a></li>
+            <li><a href="#ko-s5">5. 알림과 보안</a></li>
+            <li><a href="#ko-s6">6. 장점과 트레이드오프</a></li>
+            <li><a href="#ko-s7">7. 정리</a></li>
         </ul></nav>
 
-        <div class="callout"><div class="callout-title">핵심 콘셉트 (설계 철학)</div><strong>"VPS를 개인의 전 주기 자율형 AI 개발·운영 허브(개인용 OpenAI dots / Meta Muse)로 탈바꿈하여, Web 및 모바일에서 최소 비용으로 여러 AI CLI와 모델을 조율한다."</strong><br/>이 프로젝트의 아키텍처와 설계 철학은 다음 4대 핵심 기둥으로 집약됩니다.</div>
+        <div class="callout"><div class="callout-title">핵심 콘셉트</div><strong>VPS를 '나만의 자율 AI 개발·운영 허브'로 만든다.</strong> 웹이나 스마트폰에서 여러 AI CLI와 모델을 최소 비용으로 골라 씁니다(지향점은 개인판 OpenAI dots / Meta Muse).</div>
         <div class="grid-2">
-          <div class="card"><h4>1. 운영 마찰 해소<br/>(탈 SSH와 전 플랫폼 모바일화)</h4><p>터미널과 SSH 종속성을 탈피. Web / PWA를 통해 화면을 닫아도 서버에서 완주하는 백그라운드 실행, SSE 스트리밍, 중단 보호, Web Push / 이메일 알림으로 모바일에서도 중단 없이 작업을 지속.</p></div>
-          <div class="card"><h4>2. 비용 및 쿼터 최적화<br/>(다중 CLI 연계와 매끄러운 대체)</h4><p>상용 API 종량제의 고비용과 단일 CLI의 레이트 리밋 한계를 극복. 구독 CLI(Claude Pro, Codex 등), 무료 쿼터(OpenCode 무료 모델, Antigravity CLI), 종량제 API(DeepSeek API), 로컬 모델을 결합해 <strong>단일 대화 내 자유로운 모델 교체 및 체인형 자동 폴백으로 자율 지속</strong>.</p></div>
-          <div class="card"><h4>3. '단순 QA 챗봇'에서<br/>'자율형 개발·운영 파트너'로</h4><p>격리된 샌드박스 대화를 넘어 VPS 호スト 환경 실행 권한(Workspace / ReadOnly), 프로젝트 디렉터리, 파일 관리, 장기 기억(FTS5 + Vector)과 결합. 코드 작성, 테스트·빌드, systemd / Caddy 배포(0101.click 등) 및 상시 모니터링·운영까지 자율 완수.</p></div>
-          <div class="card"><h4>4. 설계 철학: 경량·독립·완전한 데이터 주권</h4><p>과도한 분산 시스템과 큐를 배제하고 ASP.NET Core 10 Minimal API + SQLite + Caddy 단일 프로세스로 저자원 고효율 구동. 타 언어(Go, Rust, Python, Node.js) 이식이 용이하며, 운영 DB와 비밀값을 코드 저장소 외부에 철저히 격리하여 완전한 데이터 주권 보장.</p></div>
+          <div class="card"><h4>1. SSH 없이 어디서나</h4><p>브라우저/PWA만으로 조작합니다. 화면을 닫아도 작업은 계속되고, 끝나면 Web Push로 알려 줍니다.</p></div>
+          <div class="card"><h4>2. 비용 절감</h4><p>구독 CLI 한도, 무료 모델, API, 로컬 LLM을 같은 채팅에서 전환합니다. 한도가 소진되면 자동으로 폴백합니다.</p></div>
+          <div class="card"><h4>3. 개발부터 운영까지</h4><p>AI가 VPS의 코드를 직접 수정하고 테스트·빌드·배포까지 실행합니다.</p></div>
+          <div class="card"><h4>4. 가볍고, 데이터는 내 손에</h4><p>ASP.NET Core 10 + SQLite 단일 프로세스. 모든 데이터는 내 VPS에 남습니다.</p></div>
         </div>
 
-        <h2 id="ko-s2">1. 전체 아키텍처와 설계 철학</h2>
-        <p>개인 운영이 전제이므로 마이크로서비스나 메시지 큐 없이 <strong>ASP.NET Core 10 Minimal API + EF Core / SQLite + HTMX / Tailwind / DaisyUI</strong> 단일 프로세스 구성을 택했습니다. 앞단에서는 Caddy가 HTTPS를 종료합니다. .NET으로 구현했지만 구조는 「웹 게이트웨이 + 자식 프로세스 실행 + SSE 전송 + SQLite」로 단순해 <strong>Go / Node.js / Python / Rust 등 다른 언어로도 이식할 수 있습니다</strong>.</p>
-        <p>엔드포인트는 12개 모듈(인증·채팅·기억·스킬·CLI·프로젝트·ToDo·메모·파일·알림·첨부·입력 이력)로 나뉘며, 응답은 SSE로 스트리밍합니다. 화면을 닫아도 계속되는 "백그라운드 실행"도 있으며, 완료되면 Web Push가 옵니다.</p>
+        <h2 id="ko-s1">1. 전체 구성</h2>
+        <p>개인 사용을 전제로 하므로 마이크로서비스나 메시지 큐 없이 <strong>ASP.NET Core 10 Minimal API + EF Core / SQLite + HTMX</strong> 단일 프로세스로 구성했습니다. HTTPS는 앞단의 Caddy가 처리합니다. 구조가 'Web 게이트웨이 + CLI 서브프로세스 + SSE + SQLite'뿐이라 Go나 Python 등 다른 언어로도 쉽게 옮길 수 있습니다.</p>
         <div class="diagram-box">
           <svg viewBox="0 0 840 400" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Hyperion topology">
             <defs><marker id="arrow-ko" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="#64748b" /></marker></defs>
@@ -1023,35 +933,33 @@
             <rect x="646" y="302" width="168" height="30" rx="6" fill="#fff" stroke="#a7f3d0" stroke-dasharray="4 3" /><text x="730" y="321" text-anchor="middle" font-size="11" font-weight="600" fill="#064e3b">LM Studio / llama.cpp</text>
             <text x="730" y="358" text-anchor="middle" font-size="10" fill="#047857">VPS 코드에 직접 접근</text>
           </svg>
-          <div class="diagram-caption">그림1: 클라이언트 ⇄ VPS ⇄ 여러 AI CLI / DeepSeek / 로컬 모델 전체 구성</div>
+          <div class="diagram-caption">그림 1: 전체 구성(클라이언트 ⇄ VPS ⇄ AI CLI / API / 로컬 LLM)</div>
         </div>
-        <h2 id="ko-s3">2. 지원 프로바이더와 연결 방식</h2>
-        <p>CLI는 서브프로세스로, OpenAI 호환 HTTP API는 직접 호출합니다. 채팅·세션마다 프로바이더와 모델을 바꿀 수 있습니다.</p>
+
+        <h2 id="ko-s2">2. 지원 프로바이더</h2>
         <div class="provider-group">
-          <div class="provider-group-title">CLI (구독 한도 / 무료 한도)</div>
+          <div class="provider-group-title">CLI (구독 한도·무료 한도)</div>
           <ul class="provider-list">
-            <li><span class="provider-name"><code>antigravity</code>(agy)</span><span class="provider-desc">기본값. <code>antigravity models</code>로 모델 목록을 자동으로 가져오고, 할당량이 소진되면 다른 모델로 재시도</span></li>
-            <li><span class="provider-name"><code>claude</code> / <code>claudecode</code></span><span class="provider-desc">Claude Code. 구독 할당량 사용. 시스템 프롬프트는 <code>--system-prompt</code>로 전달</span></li>
-            <li><span class="provider-name"><code>codex</code></span><span class="provider-desc">OpenAI Codex CLI. 구독 할당량 사용</span></li>
-            <li><span class="provider-name"><code>opencode</code></span><span class="provider-desc"><strong>무료 모델 있음</strong>(기본 <code>opencode/deepseek-v4.1-flash-free</code>, 그 밖에 GLM, MiMo 등)</span></li>
-            <li><span class="provider-name"><code>dsh</code></span><span class="provider-desc">DeepSeek Harness. <code>dsh --profile headless --json</code></span></li>
+            <li><span class="provider-name"><code>antigravity</code> (agy)</span><span class="provider-desc">기본값. 모델 목록을 자동으로 가져오고, 한도 소진 시 다른 모델로 재시도</span></li>
+            <li><span class="provider-name"><code>claude</code></span><span class="provider-desc">Claude Code (구독 한도)</span></li>
+            <li><span class="provider-name"><code>codex</code></span><span class="provider-desc">OpenAI Codex CLI (구독 한도)</span></li>
+            <li><span class="provider-name"><code>opencode</code></span><span class="provider-desc"><strong>무료 모델 제공</strong> (기본 <code>deepseek-v4.1-flash-free</code>)</span></li>
+            <li><span class="provider-name"><code>dsh</code></span><span class="provider-desc">DeepSeek Harness (headless 모드)</span></li>
             <li><span class="provider-name"><code>copilot</code></span><span class="provider-desc">GitHub Copilot CLI</span></li>
           </ul>
         </div>
         <div class="provider-group">
           <div class="provider-group-title">HTTP API / 로컬 LLM</div>
           <ul class="provider-list">
-            <li><span class="provider-name"><code>deepseek</code></span><span class="provider-desc">DeepSeek API 직접 연결(SSE). 동적 모델 조회·사고 모드 지원</span></li>
-            <li><span class="provider-name"><code>lmstudio</code> / <code>llamacpp</code></span><span class="provider-desc">로컬 모델(OpenAI 호환 <code>/v1/chat/completions</code>). 완전 로컬·추가 비용 없음</span></li>
+            <li><span class="provider-name"><code>deepseek</code></span><span class="provider-desc">DeepSeek API 직접 연결 (SSE)</span></li>
+            <li><span class="provider-name"><code>lmstudio</code> / <code>llamacpp</code></span><span class="provider-desc">로컬 LLM (OpenAI 호환, 비용 없음)</span></li>
           </ul>
         </div>
-        <div class="callout"><div class="callout-title">DeepSeek</div>DeepSeek는 <strong>dsh CLI(공식 Harness의 headless 모드)·DeepSeek API(HTTP 직접 연결·스트리밍)·OpenCode의 무료 모델</strong> 세 가지 방식으로 쓸 수 있습니다. 앞의 두 가지는 API 키가 필요하고, OpenCode는 무료 할당량으로 동작합니다.</div>
-        <p>CLI마다 다른 점(인자, stdin인지 인자인지, JSON 출력 형식)은 <code>IProviderAdapter</code>와 <code>ICliOutputParser</code>에 가둬 두었습니다. 인자 목록은 <code>ProviderAdapterGoldenTests</code>로 바이트 단위까지 고정해, 의도하지 않은 변경은 테스트에서 드러납니다.</p>
+        <p>DeepSeek는 dsh, API, OpenCode 무료 모델의 세 가지 방법으로 쓸 수 있습니다. CLI별 차이는 <code>IProviderAdapter</code> / <code>ICliOutputParser</code>에 감추고, 인자는 골든 테스트로 고정합니다.</p>
 
-        <h2 id="ko-s4">3. 핵심 설계</h2>
-        <h3>4.1 같은 채팅 도중에 프로바이더 갈아타기</h3>
-        <p>하나의 채팅(작업) 도중에도 CLI·API·모델을 자유롭게 바꿔 가며 작업을 이어갈 수 있습니다.</p>
-        <p>이것이 가능한 이유는 <strong>대화 기록을 CLI 쪽 세션이 아니라 앱의 DB에 두기</strong> 때문입니다. 각 CLI는 요청마다 새 프로세스로 실행되고, 프롬프트에는 DB에서 조립한 기록·장기 기억·프로젝트 설정을 매번 주입합니다. 어떤 CLI로 바꿔도 같은 맥락을 받습니다.</p>
+        <h2 id="ko-s3">3. 핵심 설계</h2>
+        <h3>3.1 채팅 도중에 프로바이더 바꾸기</h3>
+        <p>대화 기록은 CLI가 아니라 <strong>앱의 DB</strong>에 저장합니다. CLI는 요청마다 새로 실행되고, 그때마다 DB에서 기록·장기 기억·프로젝트 설정을 넘겨받으므로 도중에 다른 CLI로 바꿔도 맥락이 끊기지 않습니다. 긴 대화는 인수인계 메모 형식으로 자동 요약됩니다.</p>
         <div class="diagram-box">
           <svg viewBox="0 0 840 330" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="provider switching sequence">
             <defs><marker id="arrow3-ko" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="#64748b" /></marker></defs>
@@ -1069,11 +977,9 @@
             <line x1="420" y1="260" x2="696" y2="260" stroke="#64748b" stroke-width="1.8" marker-end="url(#arrow3-ko)" /><text x="560" y="254" text-anchor="middle" font-size="11" font-weight="600" fill="#475569">같은 기록 읽기</text>
             <path d="M 420 294 L 470 294 L 470 308 L 424 308" fill="none" stroke="#f59e0b" stroke-width="1.8" marker-end="url(#arrow3-ko)" /><text x="480" y="305" font-size="11" font-weight="600" fill="#b45309">codex 실행 후 이어서 응답</text>
           </svg>
-          <div class="diagram-caption">그림 3: 기록이 DB에 있으므로 도중에 CLI를 바꿔도 같은 맥락으로 이어진다</div>
+          <div class="diagram-caption">그림 2: 기록이 DB에 있어 CLI를 바꿔도 같은 맥락으로 이어진다</div>
         </div>
-        <p>긴 대화는 <code>ConversationCompactionService</code>가 '인수인계 메모' 형식(Goal / Constraints / Decisions / Tried / Current state / Open items)으로 요약하므로, 새로 맡은 모델도 지금까지의 경위를 알 수 있습니다.</p>
-
-        <h3>4.2 자동 폴백</h3>
+        <h3>3.2 자동 폴백</h3>
         <div class="diagram-box">
           <svg viewBox="0 0 840 120" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="fallback chain">
             <defs><marker id="arrow4-ko" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="#64748b" /></marker></defs>
@@ -1088,52 +994,34 @@
             <rect x="700" y="30" width="130" height="46" rx="8" fill="#ecfdf5" stroke="#6ee7b7" /><text x="765" y="58" text-anchor="middle" font-size="12.5" font-weight="700" fill="#0f172a">dsh</text>
             <text x="420" y="104" text-anchor="middle" font-size="11" font-weight="600" fill="#b45309">실패·할당량 소진 시 다음 프로바이더로(강등 사실은 응답 앞부분에 표시)</text>
           </svg>
-          <div class="diagram-caption">그림 4: 기본 폴백 순서</div>
+          <div class="diagram-caption">그림 3: 기본 폴백 순서</div>
         </div>
         <ul>
-          <li><code>ResilientCliExecutor</code>가 실패를 세어 <code>FailureThreshold</code>(3회)를 넘거나 할당량 소진이 감지된 프로바이더를 일정 시간 쿨다운합니다(보통 300초, 할당량 소진 시 900초).</li>
-          <li>순서는 <code>AiSettings:Resilience:FallbackChain</code>(기본 <code>antigravity → claude → codex → opencode → dsh</code>). 강등된 사실은 응답 앞부분에 표시됩니다.</li>
-          <li>Antigravity는 429 / <code>RESOURCE_EXHAUSTED</code>를 감지하면 <strong>모델 단위로</strong> 다른 모델로 바꿉니다.</li>
-          <li>opencode처럼 출력 없이 멈출 수 있는 CLI를 위해 무출력 워치독(<code>FirstOutputTimeoutSeconds</code>, opencode는 180초)이 있습니다.</li>
+          <li>3회 연속 실패하거나 한도가 소진되면 해당 프로바이더를 잠시 쉬게 하고(보통 300초, 한도 소진 시 900초) 다음 프로바이더로 넘깁니다. 전환 사실은 응답 맨 앞에 표시됩니다.</li>
+          <li>Antigravity는 429 / <code>RESOURCE_EXHAUSTED</code>가 나면 먼저 같은 CLI 안에서 다른 모델로 바꿉니다.</li>
+          <li>출력 없이 멈추는 CLI를 위해 무출력 워치독(opencode는 180초)을 두었습니다.</li>
         </ul>
-        <p>폴백도 4.1과 같은 구조로 동작하므로, 강등된 CLI도 그때까지의 맥락을 그대로 이어받습니다.</p>
-
-        <h3>4.3 프로세스 관리</h3>
+        <h3>3.3 프로세스 관리와 권한</h3>
         <ul>
-          <li>모든 프로바이더는 단발 실행(요청 1건에 프로세스 1개)입니다. stdin형 CLI는 프롬프트를 stdin에 쓰고 EOF에서 실행을 시작합니다.</li>
-          <li>실행할 때 인자(시스템 프롬프트나 모델 지정)가 필요한 Antigravity / Claude / OpenCode / dsh / Copilot은 그때그때 실행합니다. 프롬프트와 시스템 프롬프트를 모두 stdin으로 받을 수 있는 Codex 등만 다음 요청용 프로세스를 예열 풀에 미리 띄워 둡니다.</li>
-          <li>동시 실행은 <code>MaxConcurrentProcesses</code>(설정값 6)로 상한을 두고, 백그라운드 처리에는 별도 한도(<code>MaxConcurrentBackgroundProcesses</code>, 설정값 4)를 둡니다.</li>
-          <li>권한은 실행 프로필로 나눕니다. 관리자는 <code>ExecutionProfile.Workspace</code>(쓰기 가능), 그 외에는 반드시 <code>ExecutionProfile.ReadOnly</code>를 붙입니다. 정규식 검사에 의존하지 않습니다.</li>
+          <li>요청 1건에 프로세스 1개. 동시 실행은 6개, 백그라운드는 4개까지입니다. 프리워밍 풀은 Codex만 지원합니다.</li>
+          <li>관리자는 쓰기 가능한 <code>Workspace</code>, 그 외 사용자는 <code>ReadOnly</code>로 CLI를 실행합니다. 권한은 정규식이 아니라 이 실행 프로필로 나눕니다.</li>
         </ul>
-
-        <h3>4.4 기억과 어시스턴트 기능</h3>
+        <h3>3.4 기억과 어시스턴트</h3>
         <ul>
-          <li><strong>장기 기억: </strong><code>memory/user_{id}/*.md</code>가 원본이고, DB의 <code>LongTermMemories</code>는 검색용 미러입니다. SQLite FTS5(trigram)에 선택적으로 벡터 검색(로컬 임베딩 서버)을 더해 RRF로 순위를 융합합니다. "지난주", "2026-10" 같은 시간 표현도 해석합니다.</li>
-          <li><strong>자동 통합: </strong>응답 후 기억할 만한 사실을 추출해 비슷한 기존 기억과 병합합니다(근거 횟수 <code>EvidenceCount</code> 가산).</li>
-          <li><strong>어시스턴트 조작: </strong>응답에 포함된 <code>&lt;tool_call&gt;</code>로 ToDo 생성·메모 저장·기억 저장을 실행합니다. 기한이 있는 ToDo는 <code>ReminderService</code>가 Web Push로 알립니다.</li>
+          <li>장기 기억은 <code>memory/user_{id}/*.md</code>가 원본입니다. SQLite FTS5와 벡터 검색을 RRF로 결합해 찾고, 응답할 때마다 새 사실을 추출·병합합니다.</li>
+          <li>응답 속 <code>&lt;tool_call&gt;</code>로 할 일·메모·기억을 등록하고, 기한이 되면 Web Push로 알려 줍니다.</li>
         </ul>
-
-        <h3>4.5 응답이 도중에 끊기지 않게</h3>
-        <p>CLI에 긴 작업을 맡기면 "AI가 스스로 재시작을 실행해 응답째 사라진다", "CLI가 진행 보고만 하고 끝난다" 같은 끊김이 생깁니다. 이를 4단계로 막습니다.</p>
+        <h3>3.5 응답이 끊기지 않게</h3>
+        <p>AI가 직접 재시작을 실행해 응답이 사라지거나 "실행 중입니다"만 남기고 끝나는 일을 네 가지 장치로 막습니다.</p>
         <div class="grid-2">
-          <div class="card"><h4>지연 재시작</h4><p><code>./restart.sh</code>는 빌드 후 <code>.restart-requested</code>를 두기만 합니다. <code>DeferredRestartService</code>가 진행 중인 응답이 없어질 때까지 기다렸다가 스스로 종료하고, systemd가 다시 띄웁니다(3초마다 확인, 최대 30분 후 강제). AI가 실행해도 자신의 응답은 끊기지 않습니다</p></div>
-          <div class="card"><h4>중단 표시</h4><p>정지 시 <code>ShutdownCoordinator</code>가 실행 중인 CLI를 멈추고, 그때까지의 응답을 "중단되었습니다" 주석과 함께 저장한 뒤 Web Push로 알립니다(저장은 최대 20초 대기). 정지로 인한 실패는 강등에도 모델 장애에도 포함하지 않습니다</p></div>
-          <div class="card"><h4>완료 규칙</h4><p>시스템 프롬프트에 <code>completion.md</code>를 주입해 "진행 보고로 끝내지 않는다", "restart.sh 후에는 기다리지 않고 끝낸다"고 지시합니다</p></div>
-          <div class="card"><h4>자동 계속</h4><p>그래도 "실행 중입니다, 잠시 기다려 주세요" 같은 짧은 진행 보고(기본 200자 이내)만으로 끝나면 <code>ProgressOnlyReplyDetector</code>가 감지해 한 번만 이어서 요청하고 결과를 이어 붙입니다</p></div>
+          <div class="card"><h4>지연 재시작</h4><p><code>restart.sh</code>는 플래그만 남기고, 진행 중인 응답이 모두 끝난 뒤 재시작합니다.</p></div>
+          <div class="card"><h4>중단 표시</h4><p>종료 시 그때까지의 응답을 '중단됨' 표시와 함께 저장하고 Web Push로 알립니다.</p></div>
+          <div class="card"><h4>완료 규칙</h4><p>"중간 보고로 끝내지 않기", "재시작 후 기다리지 않기"를 프롬프트로 지시합니다.</p></div>
+          <div class="card"><h4>자동 이어 하기</h4><p>짧은 진행 보고만으로 끝나면 한 번만 자동으로 이어서 요청합니다.</p></div>
         </div>
 
-        <h2 id="ko-s5">4. 그 밖의 주요 기능</h2>
-        <div class="grid-2">
-          <div class="card"><h4>멀티 세션·백그라운드 실행</h4><p>세션마다 CLI / 모델을 고를 수 있고, 화면을 닫아도 서버에서 끝까지 실행. 완료는 Web Push로 알림</p></div>
-          <div class="card"><h4>워크스페이스 연동</h4><p>프로젝트 단위의 작업 디렉터리와 시스템 프롬프트·선호 프로바이더 설정, 허용 루트 안으로 제한한 Web 파일 관리자, 첨부 파일</p></div>
-          <div class="card"><h4>대화 압축</h4><p>긴 대화는 인수인계 메모 형식으로 요약해 프로바이더별 맥락 예산에 맞춤</p></div>
-        </div>
-
-        <h2 id="ko-s6">5. VPS에 두면 무엇을 할 수 있나</h2>
-        <div class="grid-2">
-          <div class="card"><h4>🧑‍💼 나만의 개인 비서</h4><p>장기 기억·ToDo·메모·리마인더·Web Push가 갖춰져 있어, OpenAI의 dots나 Meta의 Muse처럼 "나를 기억하고 언제든 부를 수 있는 비서"를 직접 가질 수 있습니다. 데이터는 모두 내 VPS에 남습니다.</p></div>
-          <div class="card"><h4>🚀 개발·배포·공개·유지보수를 AI에게</h4><p>관리자로 쓰면 CLI가 VPS의 프로젝트 디렉터리에서 코드를 작성하고, 빌드·테스트한 뒤 systemd와 Caddy로 공개하는 데까지 실행할 수 있습니다.</p></div>
-        </div>
+        <h2 id="ko-s4">4. VPS에서의 자율 운영</h2>
+        <p>관리자로 쓰면 스마트폰에서 지시만 해도 AI가 VPS에서 코드를 작성하고 테스트·빌드한 뒤 systemd + Caddy로 공개합니다. 이 사이트(0101.click)도 이렇게 개발·운영하고 있습니다. 장기 기억·할 일·리마인더도 있어 일상의 개인 비서로도 쓸 수 있습니다.</p>
         <div class="diagram-box">
           <svg viewBox="0 0 840 230" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="VPS as AI dev platform">
             <defs><marker id="arrow2-ko" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="#64748b" /></marker></defs>
@@ -1147,86 +1035,65 @@
             <path d="M 738 140 C 738 200, 500 200, 420 200 C 300 200, 246 200, 246 146" fill="none" stroke="#f59e0b" stroke-width="2" stroke-dasharray="5 4" marker-end="url(#arrow2-ko)" />
             <text x="480" y="218" text-anchor="middle" font-size="10.5" font-weight="600" fill="#b45309">모니터링 → 이메일 알림 → AI에 수정 요청 (유지보수 루프)</text>
           </svg>
-          <div class="diagram-caption">그림2: 스마트폰 지시로 AI가 개발·배포·공개·유지보수까지</div>
+          <div class="diagram-caption">그림 4: 스마트폰 지시로 개발부터 공개·유지보수까지</div>
         </div>
-        <p>이 VPS에서는 이 사이트(0101.click)를 포함한 여러 Web 앱·서비스가 이 흐름으로 개발·배포·유지보수되고 있습니다.</p>
 
-        <h2 id="ko-s7">6. 알림</h2>
+        <h2 id="ko-s5">5. 알림과 보안</h2>
         <ul>
-          <li>앱 내: <strong>Web Push</strong>(응답 완료·리마인더). VAPID 키는 <code>appsettings.Local.json</code>에 둡니다.</li>
-          <li>VPS 운영 쪽: 모니터링과 백업의 <strong>메일 알림</strong>.</li>
-          <li>Slack / LINE / Telegram 등 SNS 연동은 현재 없습니다.</li>
+          <li><strong>알림:</strong> 앱은 Web Push(응답 완료·리마인더), VPS 모니터링과 백업은 이메일. SNS 연동은 아직 없습니다.</li>
+          <li><strong>인증:</strong> Cookie + BCrypt, Passkey(WebAuthn). Origin을 확인하는 CSRF 방어.</li>
+          <li><strong>권한:</strong> 파일 작업은 허용된 디렉터리 안에서만, 비관리자는 읽기 전용.</li>
+          <li><strong>비밀 정보:</strong> 운영 DB와 키는 저장소 밖에 두므로 오픈소스로 공개해도 새지 않습니다.</li>
         </ul>
 
-        <h2 id="ko-s8">7. 보안</h2>
+        <h2 id="ko-s6">6. 장점과 트레이드오프</h2>
+        <div class="pros-box"><h3>✅ 장점</h3>
         <ul>
-          <li>Cookie 인증 + BCrypt, Passkey(WebAuthn / FIDO2).</li>
-          <li>Origin / Referer를 대조하는 CSRF 미들웨어.</li>
-          <li>파일 조작은 <code>SafePathResolver</code>로 <code>FileManager:AllowedRoots</code> 안으로 제한.</li>
-          <li>비관리자는 읽기 전용 실행 프로필.</li>
-          <li>운영 DB·VAPID 키·로컬 경로는 저장소 밖(systemd 환경 변수와 <code>appsettings.Local.json</code>)에 두므로, OSS로 공개해도 비밀 정보가 섞이지 않습니다.</li>
+          <li>구독 한도·무료 모델·로컬 LLM으로 API 비용 절감</li>
+          <li>SSH 없이 스마트폰만으로 완결</li>
+          <li>특정 모델이나 벤더에 묶이지 않음</li>
+          <li>VPS의 코드를 직접 다뤄 개발·운영까지 맡길 수 있음</li>
+          <li>단일 프로세스 + SQLite라 작은 VPS에서도 돌아가고 이식도 쉬움</li>
         </ul>
-
-        <h2 id="ko-s9">8. 장점</h2>
-        <div class="pros-box"><h3>✅ CLI 기반 × 셀프 호스팅 구성의 이점</h3>
-          <ul>
-          <li><strong>비용 효율: </strong>구독 CLI 할당량, OpenCode 무료 모델, 로컬 모델을 넘나들며 쓰고, 종량 과금은 필요한 만큼만.</li>
-          <li><strong>SSH 불필요·스마트폰으로 완결: </strong>브라우저만 열면 VPS의 CLI를 조작하고 결과는 알림으로 받는다.</li>
-          <li><strong>벤더 종속 회피: </strong>단일 모델에 의존하지 않고, 용도별로 나눠 쓰며 장애·할당량 소진 시 자동 폴백.</li>
-          <li><strong>VPS 환경과 직결: </strong>CLI가 VPS의 저장소와 도구를 직접 다루므로, 채팅을 넘어 개발·배포·운영의 손발이 된다.</li>
-          <li><strong>데이터 주권과 가벼운 운영: </strong>대화·기억·벡터가 모두 내 SQLite에 담기고, 작은 VPS에서도 돈다.</li>
-          <li><strong>언어에 의존하지 않는 설계: </strong>구조가 단순해 .NET 이외의 언어로도 옮기기 쉽다.</li>
+        </div>
+        <div class="cons-box"><h3>⚠️ 트레이드오프</h3>
+        <ul>
+          <li>매번 프로세스를 띄우므로 API 직결보다 응답 시작이 몇 초 늦음</li>
+          <li>상위 CLI 사양이 바뀌면 어댑터 수정 필요</li>
+          <li>개인용 CLI 한도가 전제라 다인원 상용 운영에는 맞지 않음</li>
+          <li>VPS 1대 + SQLite라 수평 확장 불가</li>
         </ul>
         </div>
 
-        <h2 id="ko-s10">9. 단점과 트레이드오프</h2>
-        <div class="cons-box"><h3>⚠️ 감수한 트레이드오프와 리스크</h3>
-          <ul>
-          <li><strong>첫 응답 지연: </strong>요청마다 프로세스를 띄우므로 HTTP API 직접 연결보다 시작이 몇 초 늦어지기 쉽다.</li>
-          <li><strong>상위 CLI 사양 변경: </strong>CLI 업데이트로 인자나 출력 형식이 바뀌면 Adapter / Parser를 고쳐야 한다.</li>
-          <li><strong>이용 약관·속도 제한: </strong>개인용 CLI 할당량에 의존하므로 다인원 멀티 테넌트 상용 운영에는 맞지 않는다. 구독 약관이나 무료 할당량도 바뀔 수 있다.</li>
-          <li><strong>보안 경계의 책임: </strong>VPS에서 CLI를 실행하는 이상 인증·HTTPS·허용 루트·ExecutionProfile 설정 실수의 영향이 크다.</li>
-          <li><strong>알림 채널이 적음: </strong>Web Push와 메일뿐.</li>
-          <li><strong>단일 노드 전제: </strong>VPS 1대 + SQLite라서 수평 확장이나 다인원 동시 사용에는 맞지 않는다.</li>
-          <li><strong>메타데이터의 한계: </strong>API만큼 정확한 토큰 수나 구조화된 출력을 얻지 못하는 경우가 있다.</li>
-        </ul>
-        </div>
-
-        <h2 id="ko-s11">10. 요약</h2>
-        <p>Hyperion은 VPS를 개인의 전 주기 자율형 AI 개발·운영 허브(개인용 OpenAI dots / Meta Muse)로 탈바꿈하여, SSH 없이 웹과 모바일에서 최소 비용으로 여러 AI CLI와 모델을 다루기 위한 가벼운 중계 계층입니다. 대화 맥락을 앱 쪽에 두기 때문에 같은 작업 도중에도 CLI를 자유롭게 갈아탈 수 있고, 할당량 소진 시의 자동 강등도 자연스럽게 이뤄집니다. VPS에 상주함으로써 개인 비서로도, 사이트와 서비스를 AI가 자율적으로 개발·운영하는 플랫폼으로도 기능합니다.</p>
-        <p>적합한 사람은 <strong>VPS와 여러 AI CLI(Antigravity / Claude Code / Codex / Copilot / OpenCode / DeepSeek)나 로컬 모델을 갖고, API 비용을 줄이면서 스마트폰이나 PC에서 쓰고 싶은 개발자</strong>입니다. 반면 밀리초 단위의 저지연이나 대규모 상용 멀티 테넌트 운영이 필요하다면 공식 API 기반 구성이 더 알맞습니다.</p>
-
+        <h2 id="ko-s7">7. 정리</h2>
+        <p>Hyperion은 VPS와 여러 AI CLI를 가진 개발자가 API 비용을 줄이면서 스마트폰이나 PC에서 개발·운영을 AI에 맡기기 위한 가벼운 허브입니다. 대화 맥락을 앱 쪽에서 관리하므로 작업 도중에도 CLI를 자유롭게 바꿀 수 있습니다.</p>
       </div>
 
       <div data-lang="en">
         <h1>Hyperion: Designing an Always-On Autonomous AI Dev Hub on VPS</h1>
         <p class="tagline"><strong>One Hub. Every AI CLI. Always On.</strong></p>
         <div class="meta-tags"><span class="tag">#ASPNETCore</span><span class="tag">#SQLite</span><span class="tag">#AntigravityCLI</span><span class="tag">#ClaudeCode</span><span class="tag">#OpenCode</span><span class="tag">#DeepSeek</span><span class="tag">#SelfHosted</span><span class="tag">#PWA</span></div>
-        <div class="repo-bar"><span>📦 Open-source repository (public edition)</span><a href="https://github.com/riangone/ai-chat" target="_blank" rel="noopener noreferrer">https://github.com/riangone/ai-chat ↗</a></div>
+        <div class="repo-bar"><span>📦 Open-source repository</span><a href="https://github.com/riangone/ai-chat" target="_blank" rel="noopener noreferrer">https://github.com/riangone/ai-chat ↗</a></div>
         <nav class="toc"><div class="toc-title">Contents</div><ul>
-            <li><a href="#en-s2">1. Architecture &amp; Design</a></li>
-            <li><a href="#en-s3">2. Supported Providers &amp; How They Connect</a></li>
-            <li><a href="#en-s4">3. Core Design</a></li>
-            <li><a href="#en-s5">4. Other Key Features</a></li>
-            <li><a href="#en-s6">5. What a VPS Enables</a></li>
-            <li><a href="#en-s7">6. Notifications</a></li>
-            <li><a href="#en-s8">7. Security</a></li>
-            <li><a href="#en-s9">8. Pros</a></li>
-            <li><a href="#en-s10">9. Cons &amp; Trade-offs</a></li>
-            <li><a href="#en-s11">10. Summary</a></li>
+            <li><a href="#en-s1">1. Architecture</a></li>
+            <li><a href="#en-s2">2. Supported Providers</a></li>
+            <li><a href="#en-s3">3. Core Design</a></li>
+            <li><a href="#en-s4">4. Running Autonomously on a VPS</a></li>
+            <li><a href="#en-s5">5. Notifications &amp; Security</a></li>
+            <li><a href="#en-s6">6. Pros &amp; Trade-offs</a></li>
+            <li><a href="#en-s7">7. Summary</a></li>
         </ul></nav>
 
-        <div class="callout"><div class="callout-title">Core Concept &amp; Philosophy</div><strong>“Turning a VPS into a personal, full-lifecycle autonomous AI engineering &amp; ops hub (like a self-hosted OpenAI dots or Meta Muse), orchestrating multiple AI CLIs and models with minimal cost from web and mobile.”</strong><br/>The architecture and design philosophy are centered around 4 core pillars:</div>
+        <div class="callout"><div class="callout-title">Core Concept</div><strong>Turn your VPS into your own autonomous AI dev &amp; ops hub.</strong> Use multiple AI CLIs and models from the web or your phone at minimal cost — think a personal OpenAI dots / Meta Muse.</div>
         <div class="grid-2">
-          <div class="card"><h4>1. Eliminating Operational Friction<br/>(No SSH &amp; Full Mobile Support)</h4><p>Breaking free from terminal and SSH lock-in. Web / PWA enables background runs that complete on the server even if the page is closed, real-time SSE streaming, interruption protection, and Web Push / email notifications for continuous mobile workflow.</p></div>
-          <div class="card"><h4>2. Cost &amp; Quota Optimization<br/>(Multi-CLI Orchestration &amp; Fallback)</h4><p>Commercial API tokens get expensive fast, while single CLIs hit rate limits. Pooling subscription CLI quotas (Claude Pro, Codex), free tiers (OpenCode free models, Antigravity CLI), pay-as-you-go APIs (DeepSeek API), and local models, with <strong>free in-task provider switching and automatic resilient fallback chains</strong>.</p></div>
-          <div class="card"><h4>3. From "QA Chatbot" to<br/>"Autonomous Engineering &amp; Ops Partner"</h4><p>Going beyond isolated sandbox chats by granting controlled host execution (Workspace / ReadOnly profiles), project workspaces, file management, and long-term memory (FTS5 + Vector). The AI writes code, runs tests, builds, and deploys via systemd/Caddy (e.g. 0101.click) and maintains services directly on the VPS.</p></div>
-          <div class="card"><h4>4. Architectural Philosophy:<br/>Lightweight, Independent &amp; Full Data Sovereignty</h4><p>Eliminating over-engineered microservices and queues in favor of a single-process ASP.NET Core 10 Minimal API + SQLite + Caddy stack with minimal resource consumption. Highly portable to Go, Rust, Python, or Node.js, while production databases and credentials remain strictly segregated outside the repository.</p></div>
+          <div class="card"><h4>1. No SSH, from anywhere</h4><p>Everything runs in a browser / PWA. Close the tab and the job keeps going; Web Push tells you when it is done.</p></div>
+          <div class="card"><h4>2. Low cost</h4><p>Switch between subscription CLIs, free models, APIs and local LLMs in the same chat, with automatic fallback when a quota runs out.</p></div>
+          <div class="card"><h4>3. Dev to ops, delegated</h4><p>The AI edits code directly on the VPS, then tests, builds and deploys it.</p></div>
+          <div class="card"><h4>4. Lightweight, your data</h4><p>A single ASP.NET Core 10 + SQLite process. All data stays on your VPS.</p></div>
         </div>
 
-        <h2 id="en-s2">1. Architecture &amp; Design</h2>
-        <p>It's built for personal use, so there are no microservices or message queues: a single process on <strong>ASP.NET Core 10 Minimal API + EF Core / SQLite + HTMX / Tailwind / DaisyUI</strong>, with Caddy terminating HTTPS in front. It's written in .NET, but the shape is simple (web gateway + child processes + SSE + SQLite), so <strong>it ports easily to Go, Node.js, Python, Rust or other languages</strong>.</p>
-        <p>Endpoints are split into 12 modules (auth, chat, memory, skills, CLI, projects, todos, notes, files, notifications, attachments, input history), and replies stream over SSE. Background runs keep going after you close the page, and a Web Push arrives when they finish.</p>
+        <h2 id="en-s1">1. Architecture</h2>
+        <p>Built for personal use, so there are no microservices or queues — just one <strong>ASP.NET Core 10 Minimal API + EF Core / SQLite + HTMX</strong> process, with Caddy in front handling HTTPS. The whole thing is a web gateway, CLI subprocesses, SSE and SQLite, so it ports easily to Go, Python or other languages.</p>
         <div class="diagram-box">
           <svg viewBox="0 0 840 400" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Hyperion topology">
             <defs><marker id="arrow-en" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="#64748b" /></marker></defs>
@@ -1286,35 +1153,33 @@
             <rect x="646" y="302" width="168" height="30" rx="6" fill="#fff" stroke="#a7f3d0" stroke-dasharray="4 3" /><text x="730" y="321" text-anchor="middle" font-size="11" font-weight="600" fill="#064e3b">LM Studio / llama.cpp</text>
             <text x="730" y="358" text-anchor="middle" font-size="10" fill="#047857">Direct access to code on the VPS</text>
           </svg>
-          <div class="diagram-caption">Figure 1: Clients ⇄ VPS ⇄ AI CLIs / DeepSeek / local models</div>
+          <div class="diagram-caption">Figure 1: Overview (clients ⇄ VPS ⇄ AI CLIs / APIs / local LLMs)</div>
         </div>
-        <h2 id="en-s3">2. Supported Providers &amp; How They Connect</h2>
-        <p>CLIs run as subprocesses; OpenAI-compatible HTTP APIs are called directly. Provider and model can be switched per chat and per session.</p>
+
+        <h2 id="en-s2">2. Supported Providers</h2>
         <div class="provider-group">
-          <div class="provider-group-title">CLI (Subscription / Free Tier)</div>
+          <div class="provider-group-title">CLI (subscription / free quota)</div>
           <ul class="provider-list">
-            <li><span class="provider-name"><code>antigravity</code> (agy)</span><span class="provider-desc">Default. Fetches the model list via <code>antigravity models</code> and retries on another model when quota runs out</span></li>
-            <li><span class="provider-name"><code>claude</code> / <code>claudecode</code></span><span class="provider-desc">Claude Code, on your subscription quota. The system prompt is passed with <code>--system-prompt</code></span></li>
-            <li><span class="provider-name"><code>codex</code></span><span class="provider-desc">OpenAI Codex CLI, on your subscription quota</span></li>
-            <li><span class="provider-name"><code>opencode</code></span><span class="provider-desc"><strong>Free models available</strong> (default <code>opencode/deepseek-v4.1-flash-free</code>; also GLM, MiMo and others)</span></li>
-            <li><span class="provider-name"><code>dsh</code></span><span class="provider-desc">DeepSeek Harness. <code>dsh --profile headless --json</code></span></li>
+            <li><span class="provider-name"><code>antigravity</code> (agy)</span><span class="provider-desc">Default. Fetches the model list automatically and retries with another model when quota runs out</span></li>
+            <li><span class="provider-name"><code>claude</code></span><span class="provider-desc">Claude Code (subscription quota)</span></li>
+            <li><span class="provider-name"><code>codex</code></span><span class="provider-desc">OpenAI Codex CLI (subscription quota)</span></li>
+            <li><span class="provider-name"><code>opencode</code></span><span class="provider-desc"><strong>Free models available</strong> (default <code>deepseek-v4.1-flash-free</code>)</span></li>
+            <li><span class="provider-name"><code>dsh</code></span><span class="provider-desc">DeepSeek Harness (headless mode)</span></li>
             <li><span class="provider-name"><code>copilot</code></span><span class="provider-desc">GitHub Copilot CLI</span></li>
           </ul>
         </div>
         <div class="provider-group">
-          <div class="provider-group-title">HTTP API / Local LLM</div>
+          <div class="provider-group-title">HTTP API / local LLM</div>
           <ul class="provider-list">
-            <li><span class="provider-name"><code>deepseek</code></span><span class="provider-desc">Direct DeepSeek API (SSE), with dynamic model lookup and thinking mode</span></li>
-            <li><span class="provider-name"><code>lmstudio</code> / <code>llamacpp</code></span><span class="provider-desc">Local models (OpenAI-compatible <code>/v1/chat/completions</code>). Fully local, no extra cost</span></li>
+            <li><span class="provider-name"><code>deepseek</code></span><span class="provider-desc">Direct DeepSeek API (SSE)</span></li>
+            <li><span class="provider-name"><code>lmstudio</code> / <code>llamacpp</code></span><span class="provider-desc">Local LLMs (OpenAI-compatible, free)</span></li>
           </ul>
         </div>
-        <div class="callout"><div class="callout-title">DeepSeek</div>DeepSeek can be used three ways: <strong>the dsh CLI (the official Harness in headless mode), the DeepSeek API (direct HTTP, streaming) and OpenCode's free model</strong>. The first two need an API key; OpenCode runs on its free quota.</div>
-        <p>Per-CLI differences (arguments, stdin vs. arguments, JSON output format) are contained in <code>IProviderAdapter</code> and <code>ICliOutputParser</code>. Argument lists are pinned byte-for-byte by <code>ProviderAdapterGoldenTests</code>, so unintended changes show up in tests.</p>
+        <p>DeepSeek works three ways: dsh, the API, or OpenCode's free model. Per-CLI differences are hidden behind <code>IProviderAdapter</code> / <code>ICliOutputParser</code>, and arguments are pinned by golden tests.</p>
 
-        <h2 id="en-s4">3. Core Design</h2>
-        <h3>4.1 Switching providers in the middle of a chat</h3>
-        <p>Even halfway through one chat (task), you can freely switch CLI, API or model and keep working.</p>
-        <p>This works because <strong>the conversation history lives in the app's database, not in a CLI session</strong>. Every request starts a new CLI process, and each prompt is injected with history, long-term memory and project settings assembled from the database. Whichever CLI you switch to receives the same context.</p>
+        <h2 id="en-s3">3. Core Design</h2>
+        <h3>3.1 Switching providers mid-chat</h3>
+        <p>Chat history lives in <strong>the app's database</strong>, not in each CLI's session. Every request starts a fresh CLI process and injects history, long-term memory and project settings from the DB, so switching to another CLI mid-task keeps the context intact. Long chats are compacted into handoff notes automatically.</p>
         <div class="diagram-box">
           <svg viewBox="0 0 840 330" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="provider switching sequence">
             <defs><marker id="arrow3-en" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="#64748b" /></marker></defs>
@@ -1332,11 +1197,9 @@
             <line x1="420" y1="260" x2="696" y2="260" stroke="#64748b" stroke-width="1.8" marker-end="url(#arrow3-en)" /><text x="560" y="254" text-anchor="middle" font-size="11" font-weight="600" fill="#475569">Read the same history</text>
             <path d="M 420 294 L 470 294 L 470 308 L 424 308" fill="none" stroke="#f59e0b" stroke-width="1.8" marker-end="url(#arrow3-en)" /><text x="480" y="305" font-size="11" font-weight="600" fill="#b45309">Run codex and continue</text>
           </svg>
-          <div class="diagram-caption">Figure 3: history lives in the DB, so switching CLIs mid-task keeps the same context</div>
+          <div class="diagram-caption">Figure 2: History lives in the DB, so a new CLI picks up the same context</div>
         </div>
-        <p>Long conversations are summarized by <code>ConversationCompactionService</code> into a handoff note (Goal / Constraints / Decisions / Tried / Current state / Open items), so the model you switch to also knows what happened so far.</p>
-
-        <h3>4.2 Automatic fallback</h3>
+        <h3>3.2 Automatic fallback</h3>
         <div class="diagram-box">
           <svg viewBox="0 0 840 120" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="fallback chain">
             <defs><marker id="arrow4-en" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="#64748b" /></marker></defs>
@@ -1351,52 +1214,34 @@
             <rect x="700" y="30" width="130" height="46" rx="8" fill="#ecfdf5" stroke="#6ee7b7" /><text x="765" y="58" text-anchor="middle" font-size="12.5" font-weight="700" fill="#0f172a">dsh</text>
             <text x="420" y="104" text-anchor="middle" font-size="11" font-weight="600" fill="#b45309">On failure or exhausted quota, move to the next provider (the downgrade is shown at the top of the reply)</text>
           </svg>
-          <div class="diagram-caption">Figure 4: default fallback order</div>
+          <div class="diagram-caption">Figure 3: Default fallback order</div>
         </div>
         <ul>
-          <li><code>ResilientCliExecutor</code> counts failures; a provider that exceeds <code>FailureThreshold</code> (3) or hits its quota is put on cooldown (300 s normally, 900 s for quota).</li>
-          <li>The order is <code>AiSettings:Resilience:FallbackChain</code> (default <code>antigravity → claude → codex → opencode → dsh</code>). A downgrade is shown at the top of the reply.</li>
-          <li>For Antigravity, a 429 / <code>RESOURCE_EXHAUSTED</code> switches to another model <strong>at the model level</strong>.</li>
-          <li>For CLIs like opencode that can stall without output, there is a no-output watchdog (<code>FirstOutputTimeoutSeconds</code>, 180 s for opencode).</li>
+          <li>After 3 consecutive failures or an exhausted quota, the provider goes on cooldown (300 s normally, 900 s for quota) and requests move to the next one. The switch is noted at the top of the reply.</li>
+          <li>On 429 / <code>RESOURCE_EXHAUSTED</code>, Antigravity first switches to another model within the same CLI.</li>
+          <li>A no-output watchdog (180 s for opencode) catches CLIs that hang silently.</li>
         </ul>
-        <p>Fallback uses the same mechanism as 4.1, so the CLI it falls back to also picks up the existing context.</p>
-
-        <h3>4.3 Process management</h3>
+        <h3>3.3 Processes &amp; permissions</h3>
         <ul>
-          <li>Every provider is single-shot (one process per request). Stdin-type CLIs get the prompt written to stdin and start on EOF.</li>
-          <li>Antigravity / Claude / OpenCode / dsh / Copilot need arguments at launch (system prompt or model), so they are started on demand. Only CLIs like Codex that accept both prompt and system prompt on stdin get a process pre-started in the warm pool for the next request.</li>
-          <li>Concurrency is capped by <code>MaxConcurrentProcesses</code> (configured as 6), with a separate budget for background work (<code>MaxConcurrentBackgroundProcesses</code>, configured as 4).</li>
-          <li>Permissions are split by execution profile: admins always get <code>ExecutionProfile.Workspace</code> (writable), everyone else always gets <code>ExecutionProfile.ReadOnly</code>. No reliance on regex checks.</li>
+          <li>One process per request, with up to 6 concurrent runs and 4 for background jobs. Only Codex supports the warm pool.</li>
+          <li>Admins run CLIs with the writable <code>Workspace</code> profile; everyone else gets <code>ReadOnly</code>. Permissions are enforced by this profile, not by regex filters.</li>
         </ul>
-
-        <h3>4.4 Memory and assistant features</h3>
+        <h3>3.4 Memory &amp; assistant</h3>
         <ul>
-          <li><strong>Long-term memory: </strong><code>memory/user_{id}/*.md</code> is the source of truth; <code>LongTermMemories</code> in the DB is a search mirror. SQLite FTS5 (trigram), optionally plus vector search (a local embedding server), fused with RRF. Time expressions like "last week" or "2026-10" are understood.</li>
-          <li><strong>Automatic consolidation: </strong>after each reply, facts worth remembering are extracted and merged with similar existing memories (incrementing <code>EvidenceCount</code>).</li>
-          <li><strong>Assistant actions: </strong><code>&lt;tool_call&gt;</code> blocks in replies create todos, save notes and save memories. Todos with due dates are announced by <code>ReminderService</code> via Web Push.</li>
+          <li>Long-term memory is stored in <code>memory/user_{id}/*.md</code> and searched with SQLite FTS5 plus vector search, fused with RRF. New facts are extracted and merged after every reply.</li>
+          <li><code>&lt;tool_call&gt;</code> blocks in replies create to-dos, notes and memories; due dates trigger Web Push reminders.</li>
         </ul>
-
-        <h3>4.5 Not cutting replies off midway</h3>
-        <p>When a CLI runs a long task, replies can get cut off: "the AI runs a restart itself and its reply disappears with it", or "the CLI ends with nothing but a progress note". Four layers prevent this.</p>
+        <h3>3.5 Never cutting replies short</h3>
+        <p>Four safeguards keep replies from vanishing when the AI restarts the service itself, or from ending with just "running, please wait".</p>
         <div class="grid-2">
-          <div class="card"><h4>Deferred restart</h4><p><code>./restart.sh</code> only drops <code>.restart-requested</code> after building. <code>DeferredRestartService</code> waits until no reply is in progress, exits on its own, and systemd starts it again (checked every 3 s, forced after 30 min at most). An AI running it does not cut off its own reply</p></div>
-          <div class="card"><h4>Explicit interruption</h4><p>On stop, <code>ShutdownCoordinator</code> stops running CLIs, saves the partial reply with an "interrupted" notice and sends a Web Push (saving waits up to 20 s). Failures caused by the stop count neither as downgrades nor as model failures</p></div>
-          <div class="card"><h4>Completion rule</h4><p><code>completion.md</code> is injected into the system prompt: "do not end with a progress note" and "after restart.sh, finish without waiting"</p></div>
-          <div class="card"><h4>Auto-continue</h4><p>If a reply still ends with just a short progress note such as "running, please wait" (200 chars or less by default), <code>ProgressOnlyReplyDetector</code> detects it, asks once to continue and concatenates the result</p></div>
+          <div class="card"><h4>Deferred restart</h4><p><code>restart.sh</code> only drops a flag; the restart waits until every reply in progress has finished.</p></div>
+          <div class="card"><h4>Visible interruption</h4><p>On shutdown, partial replies are saved with an "interrupted" note and announced via Web Push.</p></div>
+          <div class="card"><h4>Completion rule</h4><p>The prompt says: don't end on a progress note, and don't wait after a restart.</p></div>
+          <div class="card"><h4>Auto-continue</h4><p>If a reply is only a short progress note, Hyperion asks once more to continue.</p></div>
         </div>
 
-        <h2 id="en-s5">4. Other Key Features</h2>
-        <div class="grid-2">
-          <div class="card"><h4>Multi-session &amp; background runs</h4><p>Choose CLI / model per session; runs to completion on the server even if you close the page, with a Web Push when done</p></div>
-          <div class="card"><h4>Workspace integration</h4><p>Per-project working directory, system prompt and preferred provider; a web file manager restricted to allowed roots; attachments</p></div>
-          <div class="card"><h4>Conversation compaction</h4><p>Long conversations are summarized into handoff notes to fit each provider’s context budget</p></div>
-        </div>
-
-        <h2 id="en-s6">5. What a VPS Enables</h2>
-        <div class="grid-2">
-          <div class="card"><h4>🧑‍💼 Your own personal assistant</h4><p>With long-term memory, todos, notes, reminders and Web Push, you get your own "assistant that remembers you and is always there", like OpenAI's dots or Meta's Muse. All data stays on your VPS.</p></div>
-          <div class="card"><h4>🚀 Let AI build, deploy, publish and maintain</h4><p>As an admin, the CLI can write code in a project directory on the VPS, build and test it, and go all the way to publishing it with systemd and Caddy.</p></div>
-        </div>
+        <h2 id="en-s4">4. Running Autonomously on a VPS</h2>
+        <p>As an admin, you send an instruction from your phone and the AI writes code on the VPS, tests and builds it, and publishes it with systemd + Caddy. This site (0101.click) is built and run this way. With long-term memory, to-dos and reminders, it also works as an everyday personal assistant.</p>
         <div class="diagram-box">
           <svg viewBox="0 0 840 230" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="VPS as AI dev platform">
             <defs><marker id="arrow2-en" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="#64748b" /></marker></defs>
@@ -1410,59 +1255,41 @@
             <path d="M 738 140 C 738 200, 500 200, 420 200 C 300 200, 246 200, 246 146" fill="none" stroke="#f59e0b" stroke-width="2" stroke-dasharray="5 4" marker-end="url(#arrow2-en)" />
             <text x="480" y="218" text-anchor="middle" font-size="10.5" font-weight="600" fill="#b45309">Monitoring → email alert → ask AI to fix (maintenance loop)</text>
           </svg>
-          <div class="diagram-caption">Figure 2: Instructions from a phone; AI develops, deploys, launches and maintains</div>
+          <div class="diagram-caption">Figure 4: From a phone instruction to development, launch and maintenance</div>
         </div>
-        <p>On this VPS, several web apps and services, including this site (0101.click), are developed, deployed and maintained this way.</p>
 
-        <h2 id="en-s7">6. Notifications</h2>
+        <h2 id="en-s5">5. Notifications &amp; Security</h2>
         <ul>
-          <li>In the app: <strong>Web Push</strong> (reply completion, reminders). VAPID keys go in <code>appsettings.Local.json</code>.</li>
-          <li>On the VPS operations side: <strong>email notifications</strong> for monitoring and backups.</li>
-          <li>There is no SNS integration (Slack / LINE / Telegram, etc.) at the moment.</li>
+          <li><strong>Notifications:</strong> Web Push in the app (reply done, reminders); email for VPS monitoring and backups. No SNS integration yet.</li>
+          <li><strong>Authentication:</strong> Cookie + BCrypt, passkeys (WebAuthn), and Origin-checking CSRF protection.</li>
+          <li><strong>Permissions:</strong> File operations are limited to allowed directories; non-admins are read-only.</li>
+          <li><strong>Secrets:</strong> The production DB and keys live outside the repository, so open-sourcing it leaks nothing.</li>
         </ul>
 
-        <h2 id="en-s8">7. Security</h2>
+        <h2 id="en-s6">6. Pros &amp; Trade-offs</h2>
+        <div class="pros-box"><h3>✅ Pros</h3>
         <ul>
-          <li>Cookie auth + BCrypt, Passkey (WebAuthn / FIDO2).</li>
-          <li>CSRF middleware that checks Origin / Referer.</li>
-          <li>File operations go through <code>SafePathResolver</code> and are limited to <code>FileManager:AllowedRoots</code>.</li>
-          <li>Non-admins run with a read-only execution profile.</li>
-          <li>The production DB, VAPID keys and local paths live outside the repository (systemd environment variables and <code>appsettings.Local.json</code>), so publishing it as OSS leaks no secrets.</li>
+          <li>Subscription quotas, free models and local LLMs keep API costs down</li>
+          <li>No SSH — everything works from a phone</li>
+          <li>No lock-in to a single model or vendor</li>
+          <li>Direct access to code on the VPS, so dev and ops can be delegated</li>
+          <li>One process + SQLite: runs on a small VPS and is easy to port</li>
         </ul>
-
-        <h2 id="en-s9">8. Pros</h2>
-        <div class="pros-box"><h3>✅ Why CLI-backed self-hosting works</h3>
-          <ul>
-          <li><strong>Cost efficiency: </strong>use subscription CLI quotas, OpenCode free models and local models together; pay per token only when needed.</li>
-          <li><strong>No SSH, works from a phone: </strong>open a browser to drive the CLIs on your VPS and get results by notification.</li>
-          <li><strong>No vendor lock-in: </strong>no dependence on one model; pick per task, with automatic fallback on failures or exhausted quota.</li>
-          <li><strong>Directly wired to the VPS: </strong>CLIs touch the repositories and tools on the VPS, so it goes beyond chat to become the hands for development, deployment and operations.</li>
-          <li><strong>Data ownership, light to run: </strong>conversations, memories and vectors all live in your own SQLite; it runs on a small VPS.</li>
-          <li><strong>Language-agnostic design: </strong>the structure is simple, so it ports easily to languages other than .NET.</li>
+        </div>
+        <div class="cons-box"><h3>⚠️ Trade-offs</h3>
+        <ul>
+          <li>Starting a process per request adds a few seconds before the first token</li>
+          <li>Upstream CLI changes require adapter updates</li>
+          <li>Built on personal CLI quotas; not suited to multi-user commercial use</li>
+          <li>One VPS + SQLite; no horizontal scaling</li>
         </ul>
         </div>
 
-        <h2 id="en-s10">9. Cons &amp; Trade-offs</h2>
-        <div class="cons-box"><h3>⚠️ Trade-offs and risks</h3>
-          <ul>
-          <li><strong>First-response latency: </strong>each request starts a process, so it tends to start a few seconds slower than a direct HTTP API.</li>
-          <li><strong>Upstream CLI changes: </strong>when a CLI update changes flags or output format, the adapter / parser needs fixing.</li>
-          <li><strong>Terms of service and rate limits: </strong>it relies on personal CLI quotas, so it is not suited to multi-tenant commercial use. Subscription terms and free quotas can also change.</li>
-          <li><strong>You own the security boundary: </strong>running CLIs on a VPS means mistakes in auth, HTTPS, allowed roots or ExecutionProfile have a big blast radius.</li>
-          <li><strong>Few notification channels: </strong>only Web Push and email.</li>
-          <li><strong>Single-node by design: </strong>one VPS plus SQLite, so it does not scale out and is not meant for many concurrent users.</li>
-          <li><strong>Limited metadata: </strong>you don’t always get exact token counts or structured output the way an API gives them.</li>
-        </ul>
-        </div>
-
-        <h2 id="en-s11">10. Summary</h2>
-        <p>Hyperion is a lightweight relay layer that turns a VPS into a personal, full-lifecycle autonomous AI engineering &amp; ops hub (like a self-hosted OpenAI dots or Meta Muse), orchestrating multiple AI CLIs and models from web and mobile with minimal cost and no SSH. Keeping the conversation context in the app lets you switch CLIs freely even in the middle of a task, and makes automatic downgrade on exhausted quota fall out naturally. Running 24/7 on your VPS, it serves both as an everyday personal assistant and as a solid foundation where AI autonomously builds, deploys, and maintains your sites and services.</p>
-        <p>It fits <strong>developers who already have a VPS and several AI CLIs (Antigravity / Claude Code / Codex / Copilot / OpenCode / DeepSeek) or local models, and want to use them from a phone or PC while keeping API costs down</strong>. If you need millisecond latency or large-scale commercial multi-tenancy, building directly on official APIs is the better choice.</p>
-
+        <h2 id="en-s7">7. Summary</h2>
+        <p>Hyperion is a lightweight hub for developers who have a VPS and several AI CLIs and want to hand development and operations to AI from a phone or PC while keeping API costs down. Because the app owns the conversation context, you can switch CLIs freely, even mid-task.</p>
       </div>
-
     </article>
-    <footer><span data-lang="ja">Hyperion — セルフホスト型マルチ CLI AI ハブ（OSS）</span><span data-lang="zh">Hyperion — 开源自托管多 CLI AI 工作台</span><span data-lang="ko">Hyperion — 오픈소스 셀프 호스팅 멀티 CLI AI 허브</span><span data-lang="en">Hyperion — Open Source Self-Hosted Multi-CLI AI Hub</span></footer>
+    <footer><span data-lang="ja">Hyperion — セルフホスト型マルチ CLI AI ハブ（OSS）</span><span data-lang="zh">Hyperion — 开源、自托管的多 CLI AI 中枢</span><span data-lang="ko">Hyperion — 오픈소스 셀프 호스팅 멀티 CLI AI 허브</span><span data-lang="en">Hyperion — Open Source Self-Hosted Multi-CLI AI Hub</span></footer>
   </main>
   <script>
     (function () {

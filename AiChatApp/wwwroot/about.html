@@ -57,7 +57,7 @@
             <a href="#providers" class="hover:opacity-100" data-i18n="nav.prov">プロバイダー</a>
             <a href="#features" class="hover:opacity-100" data-i18n="nav.feat">機能</a>
             <a href="#vps" class="hover:opacity-100" data-i18n="nav.vps">VPS 活用</a>
-            <a href="#tradeoffs" class="hover:opacity-100" data-i18n="nav.tradeoff">長所と短所</a>
+            <a href="#tradeoffs" class="hover:opacity-100" data-i18n="nav.tradeoff">メリット・デメリット</a>
         </div>
         <div class="flex items-center gap-1">
             <select id="langSel" class="select select-bordered select-sm rounded-xl" aria-label="Language">
@@ -108,7 +108,7 @@
             <div class="node" data-i18n="arch.s4">📁 <b>ワークスペース</b><br><span class="opacity-60">プロジェクト · 許可ルート</span></div>
         </div>
         <div class="arrow">▼</div>
-        <div class="node" data-i18n="arch.exec"><b>ResilientCliExecutor → CliExecutorService</b><br><span class="opacity-60">IProviderAdapter · 予熱プール · 同時実行枠 · 無出力ウォッチドッグ · 自動フォールバック</span></div>
+        <div class="node" data-i18n="arch.exec"><b>ResilientCliExecutor → CliExecutorService</b><br><span class="opacity-60">IProviderAdapter · ウォームプール · 同時実行枠 · 無出力ウォッチドッグ · 自動フォールバック</span></div>
         <div class="arrow">▼</div>
         <div class="grid grid-cols-2 md:grid-cols-4 gap-2 text-xs">
             <div class="node">Antigravity CLI (agy)</div><div class="node">Claude Code</div>
@@ -131,7 +131,7 @@
         <thead><tr><th data-i18n="prov.h1">プロバイダー</th><th data-i18n="prov.h2">接続方式</th><th data-i18n="prov.h3">補足</th></tr></thead>
         <tbody>
         <tr><td class="font-semibold whitespace-nowrap">Antigravity CLI (agy)</td><td data-i18n="pv1.c">CLI サブプロセス</td><td class="opacity-75" data-i18n="pv1.n">既定。枠切れ時は別モデルで自動再試行</td></tr>
-        <tr><td class="font-semibold whitespace-nowrap">Claude Code</td><td data-i18n="pv2.c">CLI サブプロセス</td><td class="opacity-75" data-i18n="pv2.n">予熱プールで起動待ちを短縮</td></tr>
+        <tr><td class="font-semibold whitespace-nowrap">Claude Code</td><td data-i18n="pv2.c">CLI サブプロセス</td><td class="opacity-75" data-i18n="pv2.n">サブスク枠を利用。<code class="k">--system-prompt</code> で指示を注入</td></tr>
         <tr><td class="font-semibold whitespace-nowrap">Codex CLI / Copilot CLI</td><td data-i18n="pv3.c">CLI サブプロセス</td><td class="opacity-75" data-i18n="pv3.n">サブスクリプション枠を利用</td></tr>
         <tr><td class="font-semibold whitespace-nowrap">OpenCode CLI</td><td data-i18n="pv4.c">CLI サブプロセス</td><td class="opacity-75" data-i18n="pv4.n"><b>無料モデル</b>（DeepSeek V4.1 Flash Free・GLM・MiMo など）で API 費用ゼロ</td></tr>
         <tr><td class="font-semibold whitespace-nowrap">DeepSeek dsh</td><td data-i18n="pv5.c">CLI サブプロセス</td><td class="opacity-75" data-i18n="pv5.n">公式 DeepSeek Harness の headless モード</td></tr>
@@ -193,7 +193,7 @@
         <div class="glass rounded-2xl p-6">
             <h3 class="font-bold mb-3" data-i18n="tr.ct">⚠️ デメリット</h3>
             <ul class="text-sm opacity-80 space-y-2 list-disc pl-5">
-                <li data-i18n="tr.c1">リクエストごとにプロセスを起動するため初回応答が数秒遅い（予熱で一部緩和）</li>
+                <li data-i18n="tr.c1">リクエストごとにプロセスを起動するため応答開始が数秒遅い（Codex はウォームプールで緩和）</li>
                 <li data-i18n="tr.c2">上流 CLI の引数・出力形式の変更に追従が必要</li>
                 <li data-i18n="tr.c3">個人向け CLI 枠に依存するため、大規模な商用マルチテナントには不向き</li>
                 <li data-i18n="tr.c4">VPS 上で CLI を実行するため、認証・権限設定のミスは影響が大きい</li>
@@ -255,7 +255,7 @@
   "pv1.c": "CLI 子进程",
   "pv1.n": "默认提供商；额度用尽时自动换模型重试",
   "pv2.c": "CLI 子进程",
-  "pv2.n": "预热进程池缩短启动等待",
+  "pv2.n": "使用订阅额度，通过 <code class=\"k\">--system-prompt</code> 注入指令",
   "pv3.c": "CLI 子进程",
   "pv3.n": "使用订阅额度",
   "pv4.c": "CLI 子进程",
@@ -303,7 +303,7 @@
   "tr.p4": "CLI 直接操作 VPS 上的代码和工具，能承担开发、部署、运维",
   "tr.p5": "数据全在自己的 SQLite 里，小配置 VPS 也能跑",
   "tr.ct": "⚠️ 劣势",
-  "tr.c1": "每次请求都启动进程，首次响应慢几秒（预热可部分缓解）",
+  "tr.c1": "每次请求都启动进程，首字慢几秒（Codex 可用预热池缓解）",
   "tr.c2": "需要跟进上游 CLI 参数和输出格式的变化",
   "tr.c3": "依赖个人 CLI 额度，不适合大规模商用多租户",
   "tr.c4": "在 VPS 上执行 CLI，认证和权限配置出错影响很大",
@@ -352,7 +352,7 @@
   "pv1.c": "CLI 서브프로세스",
   "pv1.n": "기본값. 한도 소진 시 다른 모델로 자동 재시도",
   "pv2.c": "CLI 서브프로세스",
-  "pv2.n": "예열 풀로 시작 대기 단축",
+  "pv2.n": "구독 한도 사용, <code class=\"k\">--system-prompt</code>로 지시 주입",
   "pv3.c": "CLI 서브프로세스",
   "pv3.n": "구독 한도 사용",
   "pv4.c": "CLI 서브프로세스",
@@ -400,7 +400,7 @@
   "tr.p4": "CLI가 VPS의 코드와 도구를 직접 다뤄 개발·배포·운영까지 담당",
   "tr.p5": "데이터는 모두 내 SQLite에. 작은 VPS에서도 동작",
   "tr.ct": "⚠️ 단점",
-  "tr.c1": "요청마다 프로세스를 띄워 첫 응답이 몇 초 늦음(예열로 일부 완화)",
+  "tr.c1": "요청마다 프로세스를 띄워 응답 시작이 몇 초 늦음(Codex는 예열 풀로 완화)",
   "tr.c2": "상위 CLI의 인자·출력 형식 변경을 따라가야 함",
   "tr.c3": "개인용 CLI 한도에 의존해 대규모 상용 멀티테넌트에는 부적합",
   "tr.c4": "VPS에서 CLI를 실행하므로 인증·권한 설정 실수의 영향이 큼",
@@ -449,7 +449,7 @@
   "pv1.c": "CLI subprocess",
   "pv1.n": "Default. Retries on another model when quota runs out",
   "pv2.c": "CLI subprocess",
-  "pv2.n": "Warm pool cuts startup wait",
+  "pv2.n": "Uses subscription quota; instructions injected via <code class=\"k\">--system-prompt</code>",
   "pv3.c": "CLI subprocess",
   "pv3.n": "Uses subscription quota",
   "pv4.c": "CLI subprocess",
@@ -497,7 +497,7 @@
   "tr.p4": "CLIs touch the VPS's code and tools directly and can handle dev, deploy and ops",
   "tr.p5": "All data in your own SQLite; runs on a small VPS",
   "tr.ct": "⚠️ Cons",
-  "tr.c1": "A process per request makes the first response a few seconds slower (warm pool helps)",
+  "tr.c1": "A process per request makes the first response a few seconds slower (Codex mitigates this with a warm pool)",
   "tr.c2": "Upstream CLI flag / output changes must be tracked",
   "tr.c3": "Relies on personal CLI quotas; not for large commercial multi-tenancy",
   "tr.c4": "Running CLIs on the VPS means auth or permission mistakes have a large blast radius",

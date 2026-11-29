@@ -7,7 +7,7 @@ published: false
 ---
 
 :::message
-日本語版：`zenn-ai-chat-architecture.ja.md` ／ 四语切换版：https://ai.0101.click/architecture.html
+日本語版：`zenn-ai-chat-architecture.ja.md` ／ 四语版：https://ai.0101.click/architecture.html
 源码仓库：https://github.com/riangone/ai-chat
 :::
 
@@ -16,16 +16,16 @@ published: false
 > **One Hub. Every AI CLI. Always On.**
 > 一个中枢，调度所有 AI CLI，全天候常驻。
 
-将 VPS 打造为**个人的全生命周期自主 AI 研发与运维中枢（个人版 OpenAI dots / Meta Muse）**，通过 Web / 手机以最低成本统一调度多款 AI CLI 与模型。
+**把 VPS 变成「专属于自己的自主 AI 研发与运维中枢」。** 在网页或手机上，以最低成本切换使用多款 AI CLI 与模型（目标是个人版的 OpenAI dots / Meta Muse）。
 
-- **1. 脱 SSH 与移动化**：Web / PWA 随时可用；关掉页面也在后台跑完，完成后 Web Push 通知。
-- **2. 成本与配额优化**：聚合订阅 CLI、免费模型、API 与本地 LLM，同一会话内自由切换并自动降级。
-- **3. 自主研发与运维**：结合 VPS 工作区、文件管理与长期记忆，从写代码、测试到构建上线全流程自主完成。
-- **4. 轻量与数据主权**：ASP.NET Core 10 + SQLite + Caddy 单进程；易移植到其他语言，生产 DB 严格隔离。
+- **1. 免 SSH，随时随地**：浏览器 / PWA 即可操作；关掉页面任务照常跑完，完成后 Web Push 通知。
+- **2. 压低成本**：订阅 CLI 额度、免费模型、API、本地 LLM 可在同一会话中切换；额度用完自动降级。
+- **3. 研发运维全托管**：AI 直接修改 VPS 上的代码，完成测试、构建和上线。
+- **4. 轻量，数据自主**：ASP.NET Core 10 + SQLite 单进程，所有数据都留在自己的 VPS 上。
 
-## 总体架构
+## 1. 整体架构
 
-为了省去每次 SSH 切 CLI 的麻烦并压低 API 费用，采用「Web 网关 + 子进程执行 + SSE + SQLite」的极简结构（同样易于用 Go / Rust / Python / Node.js 复刻）。
+面向个人使用，不引入微服务或消息队列，采用 **ASP.NET Core 10 Minimal API + EF Core / SQLite + HTMX** 的单进程架构，HTTPS 由前置的 Caddy 处理。整体只有「Web 网关 + CLI 子进程 + SSE + SQLite」，也很容易用 Go、Python 等语言重写。
 
 ```mermaid
 flowchart LR
@@ -59,28 +59,29 @@ flowchart LR
   VPS -.->|监控 / 备份| M
 ```
 
-## 支持的提供商
+## 2. 支持的提供商
 
 **CLI（订阅额度 / 免费额度）**
 
-- `antigravity` (agy) — 默认。自动拉取模型列表，限流时自动切模型重试
-- `claude` — Claude Code（订阅额度），`--system-prompt` 注入
-- `codex` — OpenAI Codex CLI（订阅额度），支持预热池
-- `opencode` — **含免费模型**（`deepseek-v4.1-flash-free`、GLM、MiMo 等）
-- `dsh` / `copilot` — DeepSeek Harness（`--profile headless --json`）/ GitHub Copilot CLI
+- `antigravity`（agy） — 默认。自动获取模型列表，额度用完时换模型重试
+- `claude` — Claude Code（订阅额度）
+- `codex` — OpenAI Codex CLI（订阅额度）
+- `opencode` — **提供免费模型**（默认 `deepseek-v4.1-flash-free`）
+- `dsh` — DeepSeek Harness（headless 模式）
+- `copilot` — GitHub Copilot CLI
 
 **HTTP API / 本地模型**
 
-- `deepseek` — DeepSeek API 直连（SSE、思考模式）
-- `lmstudio` / `llamacpp` — 本地模型（OpenAI 兼容 `/v1/chat/completions`，零费用）
+- `deepseek` — 直连 DeepSeek API（SSE）
+- `lmstudio` / `llamacpp` — 本地模型（OpenAI 兼容，零费用）
 
-※ DeepSeek 支持 **dsh CLI / DeepSeek API / OpenCode 免费模型** 三种方式。CLI 差异封装在 `IProviderAdapter` 与 `ICliOutputParser` 中，由黄金测试锁定。
+DeepSeek 可通过 dsh、API、OpenCode 免费模型三种方式使用。各 CLI 的差异封装在 `IProviderAdapter` / `ICliOutputParser` 中，参数由黄金测试锁定。
 
-## 核心设计
+## 3. 核心设计
 
-### 1. 同一会话中途切换提供商
+### 3.1 会话中途切换提供商
 
-会话历史由 **SQLite 统一保管**，而非依赖各 CLI 自身状态。每次请求都从 DB 拼装历史、长期记忆与项目配置注入新进程，因此同一任务中途可随时换模型继续；长对话由 `ConversationCompactionService` 自动压缩为交接摘要。
+会话历史保存在**应用的数据库**里，而不是 CLI 自己的会话中。每次请求都会启动新的 CLI 进程，并从数据库注入历史、长期记忆和项目设置，所以中途换成别的 CLI，上下文也不会断。长对话会自动压缩成交接摘要。
 
 ```mermaid
 sequenceDiagram
@@ -96,36 +97,39 @@ sequenceDiagram
   A->>A: 启动 codex → 无缝承接上下文
 ```
 
-### 2. 自动降级
+### 3.2 自动降级
 
 ```mermaid
 flowchart LR
   AG[antigravity] -->|失败 / 限流| CL[claude] --> CX[codex] --> OC[opencode] --> DS[dsh]
 ```
 
-- `ResilientCliExecutor` 统计失败（默认 3 次）或限流并进入冷却（常规 300s / 限流 900s）。
-- Antigravity 遇到 429 / `RESOURCE_EXHAUSTED` 时按**模型粒度**切换；针对易静默卡死的 CLI 设有无输出看门狗（opencode 为 180s）。
+- 连续失败 3 次或额度耗尽时，该提供商进入冷却（通常 300 秒，额度耗尽时 900 秒），请求转给下一个；发生降级时会在回复开头提示。
+- Antigravity 遇到 429 / `RESOURCE_EXHAUSTED` 时，先在同一 CLI 内换模型。
+- 针对可能无输出卡住的 CLI，设有无输出看门狗（opencode 为 180 秒）。
 
-### 3. 进程管理与权限隔离
+### 3.3 进程管理与权限
 
-- **单次执行**：一请求一进程，通过 `MaxConcurrentProcesses`（6）与后台额度（4）限流；仅 Codex 启用预热池。
-- **执行配置**：管理员为 `Workspace`（可写），非管理员强制 `ReadOnly`。
+- 一个请求一个进程；并发上限 6，后台任务上限 4。预热池仅 Codex 支持。
+- 管理员以可写的 `Workspace` 运行 CLI，其他用户一律 `ReadOnly`。权限靠执行配置隔离，而不是正则过滤。
 
-### 4. 长期记忆与个人助手
+### 3.4 记忆与助手
 
-- **检索与整合**：以 `memory/user_{id}/*.md` 为主本，SQLite FTS5 + 本地向量检索 RRF 融合；回复后自动提取并合并事实。
-- **工具调用**：解析 `<tool_call>` 执行待办/笔记/记忆操作，到期由 `ReminderService` 发 Web Push。
+- 长期记忆以 `memory/user_{id}/*.md` 为准，结合 SQLite FTS5 与向量检索（RRF 融合）；每次回复后自动提取并合并新事实。
+- 回复中的 `<tool_call>` 可创建待办、笔记和记忆，到期由 Web Push 提醒。
 
-### 5. 防中断四层机制
+### 3.5 回复不中断
 
-- **延迟重启**：`./restart.sh` 仅写标记文件，`DeferredRestartService` 等当前回复结束后再重启。
-- **中断标注**：停机时 `ShutdownCoordinator` 保存已生成内容并加注中断标记、发 Web Push（不计故障）。
-- **完成规范**：`completion.md` 约束模型不以「正在运行」结尾，且执行 restart 后直接结束。
-- **自动续跑**：仅输出简短进度提示时，`ProgressOnlyReplyDetector` 自动补发 1 次继续请求。
+为防止 AI 自己执行重启导致回复丢失，或只回一句「正在执行」就结束，设置了 4 道保障。
 
-## VPS 自主运维与安全
+- **延迟重启**：`restart.sh` 只写一个标记，等所有回复结束后才重启。
+- **中断标注**：停机时保存已生成的内容并标注「已中断」，通过 Web Push 通知。
+- **完成规则**：在提示词中要求「不以进度汇报结尾」「执行重启后不等待」。
+- **自动续跑**：如果只返回简短的进度提示，自动追加一次「继续」请求。
 
-管理员模式下，手机发一句指令即可让 AI 在 VPS 上完成编码、测试、构建，并通过 systemd + Caddy 发布与维护站点（如 `0101.click`）。
+## 4. 在 VPS 上自主运维
+
+以管理员身份使用时，只需在手机上下指令，AI 就会在 VPS 上写代码、测试、构建，并通过 systemd + Caddy 上线。本站（0101.click）就是这样开发和运维的。加上长期记忆、待办和提醒，它也是日常的个人助手。
 
 ```mermaid
 flowchart LR
@@ -133,14 +137,30 @@ flowchart LR
   O -->|异常| E["邮件告警"] -->|发起修复| M
 ```
 
-- **通知**：应用内 Web Push，VPS 监控与备份走邮件（无 SNS 依赖）。
-- **安全**：Cookie + BCrypt / Passkey（WebAuthn）、CSRF 中间件、`SafePathResolver` 路径白名单、非管理员只读；生产 DB 与密钥隔离在仓库外。
+## 5. 通知与安全
 
-## 优势与权衡
+- **通知**：应用内用 Web Push（回复完成、提醒），VPS 监控与备份用邮件；暂无 SNS 集成。
+- **认证**：Cookie + BCrypt、Passkey（WebAuthn），并校验 Origin 防御 CSRF。
+- **权限**：文件操作限制在允许的目录内，非管理员只读。
+- **密钥**：生产数据库和密钥放在仓库之外，开源发布也不会泄露。
 
-- **优势**：订阅/免费/本地模型降本；免 SSH 手机可用；无厂商锁定；直连 VPS 自主研发运维；SQLite 单进程易移植
-- **权衡**：每次启进程有数秒首字延迟；需跟进上游 CLI 变更；受限于个人额度，不适合大型多租户商用；单节点架构
+## 6. 优势与权衡
 
-## 总结
+**✅ 优势**
 
-Hyperion 适合**拥有 VPS 与多款 AI CLI（Antigravity / Claude / Codex / Copilot / OpenCode / DeepSeek / 本地模型），希望压低 API 成本、在手机和电脑上随时驱动自主研发与个人助手的开发者**。
+- 利用订阅额度、免费模型和本地 LLM，大幅降低 API 费用
+- 无需 SSH，手机即可完成全部操作
+- 不绑定单一模型或厂商
+- 直接操作 VPS 上的代码，可托管研发与运维
+- 单进程 + SQLite，小规格 VPS 也能跑，易于移植
+
+**⚠️ 权衡**
+
+- 每次都要启动进程，首字比直连 API 慢几秒
+- 上游 CLI 更新后需要调整适配器
+- 依赖个人 CLI 额度，不适合多人商用
+- 单台 VPS + SQLite，无法横向扩展
+
+## 7. 总结
+
+Hyperion 是一个轻量中枢：让拥有 VPS 和多款 AI CLI 的开发者在压低 API 成本的同时，从手机或电脑把研发和运维交给 AI。由于上下文保存在应用侧，任务进行到一半也能自由切换 CLI。
