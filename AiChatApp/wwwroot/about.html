@@ -3,8 +3,8 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>AI Chat — VPS 上の複数 AI CLI を SSH なしで</title>
-    <meta name="description" content="AI Chat：SSH なしで VPS 上の複数 AI CLI・DeepSeek・ローカルモデルを Web / スマホ / PC から使うセルフホスト型 AI ハブ。">
+    <title>Hyperion — VPS 上の複数 AI CLI を SSH なしで</title>
+    <meta name="description" content="Hyperion：SSH なしで VPS 上の複数 AI CLI・DeepSeek・ローカルモデルを Web / スマホ / PC から使うセルフホスト型 AI ハブ。">
     <script>
         // 初回描画前にテーマを適用（ちらつき防止）。既定はライト。アプリ内の theme 設定とは別キー。
         (function () {
@@ -49,8 +49,8 @@
 <header class="hdr sticky top-0 z-30 border-b backdrop-blur">
     <nav class="max-w-6xl mx-auto px-4 h-14 flex items-center justify-between gap-2">
         <a href="/" class="flex items-center gap-2 font-black">
-            <span class="w-8 h-8 rounded-xl bg-primary text-primary-content flex items-center justify-center text-sm">AI</span>
-            <span>AI Chat</span>
+            <span class="w-8 h-8 rounded-xl bg-primary text-primary-content flex items-center justify-center text-sm">H</span>
+            <span>Hyperion</span>
         </a>
         <div class="hidden md:flex gap-5 text-sm opacity-80">
             <a href="#arch" class="hover:opacity-100" data-i18n="nav.arch">アーキテクチャ</a>
@@ -74,9 +74,9 @@
 
 <main class="max-w-6xl mx-auto px-4">
 <section class="py-16 md:py-24 text-center">
-    <div class="badge badge-outline mb-4 opacity-80">Self-hosted · Multi-CLI · DeepSeek · Local LLM · PWA</div>
+    <div class="badge badge-outline mb-4 opacity-80">Hyperion · One Hub. Every AI CLI. Always On.</div>
     <h1 class="text-4xl md:text-6xl font-black leading-tight"><span data-i18n="hero.t1">VPS 上の複数 AI CLI を</span><br><span class="grad" data-i18n="hero.t2">SSH なしで、どこからでも</span></h1>
-    <p class="mt-6 max-w-2xl mx-auto opacity-75 leading-relaxed" data-i18n="hero.desc">AI Chat はセルフホスト型の AI ハブです。Antigravity・Claude Code・Codex・Copilot・OpenCode・DeepSeek・ローカルモデルを 1 つの画面で切り替え、Web・スマホ・PC から使えます。API 従量課金ではなく CLI 枠や無料モデルを使うことでコストを抑え、自分の VPS 上で個人アシスタントにも、サイトやサービスを AI に開発・運用させる基盤にもなります。</p>
+    <p class="mt-6 max-w-2xl mx-auto opacity-75 leading-relaxed" data-i18n="hero.desc">Hyperion はセルフホスト型の AI ハブです。Antigravity・Claude Code・Codex・Copilot・OpenCode・DeepSeek・ローカルモデルを 1 つの画面で切り替え、Web・スマホ・PC から使えます。API 従量課金ではなく CLI 枠や無料モデルを使うことでコストを抑え、自分の VPS 上で個人アシスタントにも、サイトやサービスを AI に開発・運用させる基盤にもなります。</p>
     <div class="mt-8 flex gap-3 justify-center flex-wrap">
         <a href="/login" class="btn btn-primary rounded-xl px-8" data-i18n="hero.login">ログインして使う</a>
         <a href="/architecture.html" class="btn btn-ghost rounded-xl border bl" data-i18n="hero.doc">設計ノート</a>
@@ -215,7 +215,7 @@
 </main>
 
 <footer class="border-t bl py-8 text-center text-xs opacity-60">
-    AI Chat · <a href="https://github.com/riangone/ai-chat" target="_blank" rel="noopener noreferrer" class="underline">github.com/riangone/ai-chat</a> · <a href="https://0101.click/privacy.html" class="underline">Privacy</a>
+    Hyperion · <a href="https://github.com/riangone/ai-chat" target="_blank" rel="noopener noreferrer" class="underline">github.com/riangone/ai-chat</a> · <a href="https://0101.click/privacy.html" class="underline">Privacy</a>
 </footer>
 
 <script>
@@ -223,7 +223,7 @@
     // 日本語はページ内のインライン原文（JS なしでも読める）。他言語はここで定義。静的な信頼済み文字列のみ innerHTML で反映する。
     var I18N = {
  "zh": {
-  "meta.title": "AI Chat — 无需 SSH 使用 VPS 上的多个 AI CLI",
+  "meta.title": "Hyperion — 无需 SSH 使用 VPS 上的多个 AI CLI",
   "nav.arch": "架构",
   "nav.prov": "提供商",
   "nav.feat": "功能",
@@ -315,12 +315,12 @@
   "nav.login": "登录 →",
   "hero.t1": "VPS 上的多个 AI CLI",
   "hero.t2": "无需 SSH，随时随地使用",
-  "hero.desc": "AI Chat 是一个自托管 AI 工作台：在一个界面里切换 Antigravity、Claude Code、Codex、Copilot、OpenCode、DeepSeek 和本地模型，在 Web、手机、电脑上都能用。用 CLI 额度和免费模型代替按量计费的 API 来省钱；部署在自己的 VPS 上，既是个人助手，也是让 AI 开发、运维站点和服务的平台。",
+  "hero.desc": "Hyperion 是一个自托管 AI 工作台：在一个界面里切换 Antigravity、Claude Code、Codex、Copilot、OpenCode、DeepSeek 和本地模型，在 Web、手机、电脑上都能用。用 CLI 额度和免费模型代替按量计费的 API 来省钱；部署在自己的 VPS 上，既是个人助手，也是让 AI 开发、运维站点和服务的平台。",
   "hero.login": "登录使用",
   "hero.doc": "设计笔记"
  },
  "ko": {
-  "meta.title": "AI Chat — SSH 없이 VPS의 여러 AI CLI를",
+  "meta.title": "Hyperion — SSH 없이 VPS의 여러 AI CLI를",
   "nav.arch": "아키텍처",
   "nav.prov": "프로바이더",
   "nav.feat": "기능",
@@ -412,12 +412,12 @@
   "nav.login": "로그인 →",
   "hero.t1": "VPS의 여러 AI CLI를",
   "hero.t2": "SSH 없이, 어디서든",
-  "hero.desc": "AI Chat은 셀프 호스팅 AI 허브입니다. Antigravity·Claude Code·Codex·Copilot·OpenCode·DeepSeek·로컬 모델을 한 화면에서 전환하며 웹·스마트폰·PC에서 사용합니다. 종량제 API 대신 CLI 한도와 무료 모델로 비용을 줄이고, 내 VPS에서 개인 비서로도, 사이트와 서비스를 AI가 개발·운영하는 기반으로도 쓸 수 있습니다.",
+  "hero.desc": "Hyperion은 셀프 호스팅 AI 허브입니다. Antigravity·Claude Code·Codex·Copilot·OpenCode·DeepSeek·로컬 모델을 한 화면에서 전환하며 웹·스마트폰·PC에서 사용합니다. 종량제 API 대신 CLI 한도와 무료 모델로 비용을 줄이고, 내 VPS에서 개인 비서로도, 사이트와 서비스를 AI가 개발·운영하는 기반으로도 쓸 수 있습니다.",
   "hero.login": "로그인해서 사용",
   "hero.doc": "설계 노트"
  },
  "en": {
-  "meta.title": "AI Chat — Your VPS's AI CLIs, without SSH",
+  "meta.title": "Hyperion — Your VPS's AI CLIs, without SSH",
   "nav.arch": "Architecture",
   "nav.prov": "Providers",
   "nav.feat": "Features",
@@ -509,7 +509,7 @@
   "nav.login": "Login →",
   "hero.t1": "All the AI CLIs on your VPS,",
   "hero.t2": "without SSH, from anywhere",
-  "hero.desc": "AI Chat is a self-hosted AI hub. Switch between Antigravity, Claude Code, Codex, Copilot, OpenCode, DeepSeek and local models in one UI, from web, phone or PC. Using CLI quotas and free models instead of pay-per-token APIs keeps costs down, and on your own VPS it doubles as a personal assistant and a platform where AI builds and runs your sites and services.",
+  "hero.desc": "Hyperion is a self-hosted AI hub. Switch between Antigravity, Claude Code, Codex, Copilot, OpenCode, DeepSeek and local models in one UI, from web, phone or PC. Using CLI quotas and free models instead of pay-per-token APIs keeps costs down, and on your own VPS it doubles as a personal assistant and a platform where AI builds and runs your sites and services.",
   "hero.login": "Sign in",
   "hero.doc": "Design notes"
  }
