@@ -18,12 +18,10 @@ published: false
 
 VPS を**個人専用の自律 AI 開発・運用ハブ（個人版 OpenAI dots / Meta Muse）**とし、Web・スマホから最小コストで複数の AI CLI とモデルを操るための軽量基盤です。
 
-| 柱 | アプローチ |
-|---|---|
-| **1. 脱 SSH・モバイル化** | Web / PWA で完結。画面を閉じてもサーバー側で完走し、Web Push で通知。 |
-| **2. コストと枠の最適化** | サブスク CLI 枠・無料モデル・API・ローカル LLM を統合し、同一チャット内で切替＆自動降格。 |
-| **3. 自律開発・運用** | VPS のワークスペース・ファイル管理・長期記憶を統合し、実装〜ビルド〜公開まで実行。 |
-| **4. 軽量・データ主権** | ASP.NET Core 10 + SQLite + Caddy の単一プロセス。他言語へも移植しやすく、本番 DB は完全隔離。 |
+- **1. 脱 SSH・モバイル化**：Web / PWA で完結。画面を閉じてもサーバー側で完走し、Web Push で通知。
+- **2. コストと枠の最適化**：サブスク CLI 枠・無料モデル・API・ローカル LLM を統合し、同一チャット内で切替＆自動降格。
+- **3. 自律開発・運用**：VPS のワークスペース・ファイル管理・長期記憶を統合し、実装〜ビルド〜公開まで実行。
+- **4. 軽量・データ主権**：ASP.NET Core 10 + SQLite + Caddy の単一プロセス。他言語へも移植しやすく、本番 DB は完全隔離。
 
 ## 全体構成
 
@@ -63,16 +61,18 @@ flowchart LR
 
 ## 対応プロバイダー
 
-| 種類 | プロバイダー | 特徴 |
-|---|---|---|
-| CLI | `antigravity` (agy) | 既定。モデル一覧を自動取得し、枠切れ時は別モデルで再試行 |
-| CLI | `claude` | Claude Code（サブスク枠）。`--system-prompt` で注入 |
-| CLI | `codex` | OpenAI Codex CLI（サブスク枠）。予熱プール対応 |
-| CLI | `opencode` | **無料モデル対応**（`deepseek-v4.1-flash-free`、GLM、MiMo 等） |
-| CLI | `dsh` | DeepSeek Harness（`--profile headless --json`） |
-| CLI | `copilot` | GitHub Copilot CLI |
-| HTTP | `deepseek` | DeepSeek API 直結（SSE・思考モード対応） |
-| HTTP | `lmstudio` / `llamacpp` | ローカル LLM（OpenAI 互換 `/v1/chat/completions`・無料） |
+**CLI（サブスク枠・無料枠）**
+
+- `antigravity` (agy) — 既定。モデル一覧を自動取得し、枠切れ時は別モデルで再試行
+- `claude` — Claude Code（サブスク枠）。`--system-prompt` で注入
+- `codex` — OpenAI Codex CLI（サブスク枠）。予熱プール対応
+- `opencode` — **無料モデル対応**（`deepseek-v4.1-flash-free`、GLM、MiMo 等）
+- `dsh` / `copilot` — DeepSeek Harness（`--profile headless --json`）／ GitHub Copilot CLI
+
+**HTTP API / ローカル LLM**
+
+- `deepseek` — DeepSeek API 直結（SSE・思考モード対応）
+- `lmstudio` / `llamacpp` — ローカル LLM（OpenAI 互換 `/v1/chat/completions`・無料）
 
 ※ DeepSeek は **dsh CLI / DeepSeek API / OpenCode 無料モデル** の 3 通りで利用可能。CLI ごとの差異は `IProviderAdapter` と `ICliOutputParser` に隠蔽し、ゴールデンテストで固定しています。
 
@@ -118,12 +118,10 @@ flowchart LR
 
 ### 5. 応答を途中で切らない 4 段対策
 
-| 対策 | 仕組み |
-|---|---|
-| **遅延再起動** | `./restart.sh` はフラグを置くだけ。`DeferredRestartService` が応答完了を待ってから再起動。 |
-| **中断の明示** | 停止時は `ShutdownCoordinator` が途中応答を注記付きで保存し Web Push 通知（障害扱いしない）。 |
-| **完了ルール** | `completion.md` で「途中報告で終わらない」「restart 後は待たない」を指示。 |
-| **自動続行** | 短い途中報告のみで終わった場合、`ProgressOnlyReplyDetector` が 1 回だけ自動で続きを依頼。 |
+- **遅延再起動**：`./restart.sh` はフラグを置くだけ。`DeferredRestartService` が応答完了を待ってから再起動。
+- **中断の明示**：停止時は `ShutdownCoordinator` が途中応答を注記付きで保存し Web Push 通知（障害扱いしない）。
+- **完了ルール**：`completion.md` で「途中報告で終わらない」「restart 後は待たない」を指示。
+- **自動続行**：短い途中報告のみで終わった場合、`ProgressOnlyReplyDetector` が 1 回だけ自動で続きを依頼。
 
 ## VPS 自律運用とセキュリティ
 
@@ -140,10 +138,8 @@ flowchart LR
 
 ## 強みとトレードオフ
 
-| 観点 | 内容 |
-|---|---|
-| **強み** | サブスク・無料枠・ローカル LLM で低コスト／脱 SSH でスマホ完結／ベンダーロックイン回避／VPS 直結の自律運用／SQLite 単一プロセスで移植性高 |
-| **弱み** | プロセス起動による数秒の初回遅延／上流 CLI 仕様変更への追従コスト／個人枠前提のため大規模マルチテナント不向き／単一ノード前提 |
+- **強み**：サブスク・無料枠・ローカル LLM で低コスト／脱 SSH でスマホ完結／ベンダーロックイン回避／VPS 直結の自律運用／SQLite 単一プロセスで移植性高
+- **弱み**：プロセス起動による数秒の初回遅延／上流 CLI 仕様変更への追従コスト／個人枠前提のため大規模マルチテナント不向き／単一ノード前提
 
 ## まとめ
 

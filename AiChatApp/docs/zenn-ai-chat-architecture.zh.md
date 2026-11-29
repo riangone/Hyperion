@@ -18,12 +18,10 @@ published: false
 
 将 VPS 打造为**个人的全生命周期自主 AI 研发与运维中枢（个人版 OpenAI dots / Meta Muse）**，通过 Web / 手机以最低成本统一调度多款 AI CLI 与模型。
 
-| 支柱 | 设计思路 |
-|---|---|
-| **1. 脱 SSH 与移动化** | Web / PWA 随时可用；关掉页面也在后台跑完，完成后 Web Push 通知。 |
-| **2. 成本与配额优化** | 聚合订阅 CLI、免费模型、API 与本地 LLM，同一会话内自由切换并自动降级。 |
-| **3. 自主研发与运维** | 结合 VPS 工作区、文件管理与长期记忆，从写代码、测试到构建上线全流程自主完成。 |
-| **4. 轻量与数据主权** | ASP.NET Core 10 + SQLite + Caddy 单进程；易移植到其他语言，生产 DB 严格隔离。 |
+- **1. 脱 SSH 与移动化**：Web / PWA 随时可用；关掉页面也在后台跑完，完成后 Web Push 通知。
+- **2. 成本与配额优化**：聚合订阅 CLI、免费模型、API 与本地 LLM，同一会话内自由切换并自动降级。
+- **3. 自主研发与运维**：结合 VPS 工作区、文件管理与长期记忆，从写代码、测试到构建上线全流程自主完成。
+- **4. 轻量与数据主权**：ASP.NET Core 10 + SQLite + Caddy 单进程；易移植到其他语言，生产 DB 严格隔离。
 
 ## 总体架构
 
@@ -63,16 +61,18 @@ flowchart LR
 
 ## 支持的提供商
 
-| 类型 | 提供商 | 说明 |
-|---|---|---|
-| CLI | `antigravity` (agy) | 默认。自动拉取模型列表，限流时自动切模型重试 |
-| CLI | `claude` | Claude Code（订阅额度），`--system-prompt` 注入 |
-| CLI | `codex` | OpenAI Codex CLI（订阅额度），支持预热池 |
-| CLI | `opencode` | **含免费模型**（`deepseek-v4.1-flash-free`、GLM、MiMo 等） |
-| CLI | `dsh` | DeepSeek Harness（`--profile headless --json`） |
-| CLI | `copilot` | GitHub Copilot CLI |
-| HTTP | `deepseek` | DeepSeek API 直连（SSE、思考模式） |
-| HTTP | `lmstudio` / `llamacpp` | 本地模型（OpenAI 兼容 `/v1/chat/completions`，零费用） |
+**CLI（订阅额度 / 免费额度）**
+
+- `antigravity` (agy) — 默认。自动拉取模型列表，限流时自动切模型重试
+- `claude` — Claude Code（订阅额度），`--system-prompt` 注入
+- `codex` — OpenAI Codex CLI（订阅额度），支持预热池
+- `opencode` — **含免费模型**（`deepseek-v4.1-flash-free`、GLM、MiMo 等）
+- `dsh` / `copilot` — DeepSeek Harness（`--profile headless --json`）/ GitHub Copilot CLI
+
+**HTTP API / 本地模型**
+
+- `deepseek` — DeepSeek API 直连（SSE、思考模式）
+- `lmstudio` / `llamacpp` — 本地模型（OpenAI 兼容 `/v1/chat/completions`，零费用）
 
 ※ DeepSeek 支持 **dsh CLI / DeepSeek API / OpenCode 免费模型** 三种方式。CLI 差异封装在 `IProviderAdapter` 与 `ICliOutputParser` 中，由黄金测试锁定。
 
@@ -118,12 +118,10 @@ flowchart LR
 
 ### 5. 防中断四层机制
 
-| 措施 | 机制 |
-|---|---|
-| **延迟重启** | `./restart.sh` 仅写标记文件，`DeferredRestartService` 等当前回复结束后再重启。 |
-| **中断标注** | 停机时 `ShutdownCoordinator` 保存已生成内容并加注中断标记、发 Web Push（不计故障）。 |
-| **完成规范** | `completion.md` 约束模型不以「正在运行」结尾，且执行 restart 后直接结束。 |
-| **自动续跑** | 仅输出简短进度提示时，`ProgressOnlyReplyDetector` 自动补发 1 次继续请求。 |
+- **延迟重启**：`./restart.sh` 仅写标记文件，`DeferredRestartService` 等当前回复结束后再重启。
+- **中断标注**：停机时 `ShutdownCoordinator` 保存已生成内容并加注中断标记、发 Web Push（不计故障）。
+- **完成规范**：`completion.md` 约束模型不以「正在运行」结尾，且执行 restart 后直接结束。
+- **自动续跑**：仅输出简短进度提示时，`ProgressOnlyReplyDetector` 自动补发 1 次继续请求。
 
 ## VPS 自主运维与安全
 
@@ -140,10 +138,8 @@ flowchart LR
 
 ## 优势与权衡
 
-| 维度 | 说明 |
-|---|---|
-| **优势** | 订阅/免费/本地模型降本；免 SSH 手机可用；无厂商锁定；直连 VPS 自主研发运维；SQLite 单进程易移植 |
-| **权衡** | 每次启进程有数秒首字延迟；需跟进上游 CLI 变更；受限于个人额度，不适合大型多租户商用；单节点架构 |
+- **优势**：订阅/免费/本地模型降本；免 SSH 手机可用；无厂商锁定；直连 VPS 自主研发运维；SQLite 单进程易移植
+- **权衡**：每次启进程有数秒首字延迟；需跟进上游 CLI 变更；受限于个人额度，不适合大型多租户商用；单节点架构
 
 ## 总结
 
