@@ -20,14 +20,19 @@ public class ResilientCliExecutor : ICliExecutor
     private readonly ProviderHealthService _health;
     private readonly IConfiguration _config;
     private readonly ILogger<ResilientCliExecutor> _logger;
+    private readonly ShutdownCoordinator? _shutdown;
 
-    public ResilientCliExecutor(ICliExecutor inner, ProviderHealthService health, IConfiguration config, ILogger<ResilientCliExecutor> logger)
+    public ResilientCliExecutor(ICliExecutor inner, ProviderHealthService health, IConfiguration config, ILogger<ResilientCliExecutor> logger, ShutdownCoordinator? shutdown = null)
     {
+        _shutdown = shutdown;
         _inner = inner;
         _health = health;
         _config = config;
         _logger = logger;
     }
+
+    // A CLI killed because the service is stopping is not a provider failure: don't record it, don't fall back.
+    private bool ShuttingDown => _shutdown?.IsShuttingDown == true;
 
     private bool Enabled => _config.GetValue("AiSettings:Resilience:Enabled", true);
     private bool AnnounceFallback => _config.GetValue("AiSettings:Resilience:AnnounceFallback", true);
@@ -99,6 +104,7 @@ public class ResilientCliExecutor : ICliExecutor
                     _logger.LogWarning("Provider fallback: '{Requested}' → '{Used}' succeeded", provider, p);
                 return result;
             }
+            if (ShuttingDown) return result;
 
             _health.RecordFailure(p, result.Output, ProviderHealthService.LooksLikeQuota(result.Output));
             last = result;
@@ -179,6 +185,12 @@ public class ResilientCliExecutor : ICliExecutor
             {
                 _health.RecordSuccess(p, sw.Elapsed.TotalMilliseconds);
                 if (!isRequested) _logger.LogWarning("Provider fallback (stream): '{Requested}' → '{Used}' succeeded", requested, p);
+                yield break;
+            }
+
+            if (ShuttingDown)
+            {
+                if (failure != null) System.Runtime.ExceptionServices.ExceptionDispatchInfo.Capture(failure).Throw();
                 yield break;
             }
 

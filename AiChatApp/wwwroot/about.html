@@ -140,14 +140,14 @@
         </tbody>
     </table>
     </div>
-    <div class="glass rounded-2xl p-5 mt-4 text-sm leading-relaxed" data-i18n="prov.ds"><b>DeepSeek は 3 通り</b>：① <b>dsh</b>（公式 CLI）② <b>DeepSeek API</b>（HTTP 直結）③ <b>OpenCode の無料モデル</b>。①②は API キーが必要、③は無料枠で動きます。失敗・枠切れ時は <code class="k">dsh → deepseek → claude → codex</code> の順に自動フォールバック。</div>
+    <div class="glass rounded-2xl p-5 mt-4 text-sm leading-relaxed" data-i18n="prov.ds"><b>DeepSeek は 3 通り</b>：① <b>dsh</b>（公式 CLI）② <b>DeepSeek API</b>（HTTP 直結）③ <b>OpenCode の無料モデル</b>。①②は API キーが必要、③は無料枠で動きます。失敗・枠切れ時は <code class="k">antigravity → claude → codex → opencode → dsh</code> の順に自動フォールバック。</div>
 </section>
 
 <section id="features" class="py-12">
     <h2 class="text-2xl md:text-3xl font-black mb-2" data-i18n="feat.title">主な機能</h2>
     <p class="opacity-70 mb-8" data-i18n="feat.desc">毎日使うための機能を、1 台の VPS と SQLite に収めています。</p>
     <div class="grid md:grid-cols-3 gap-4">
-        <div class="glass rounded-2xl p-6"><div class="text-2xl mb-2">💬</div><h3 class="font-bold mb-2" data-i18n="f1.t">マルチセッション</h3><p class="text-sm opacity-70 leading-relaxed" data-i18n="f1.d">セッションごとに CLI とモデルを選択。画面を閉じてもサーバー側で完走し、完了を Web Push で通知。</p></div>
+        <div class="glass rounded-2xl p-6"><div class="text-2xl mb-2">💬</div><h3 class="font-bold mb-2" data-i18n="f1.t">マルチセッション</h3><p class="text-sm opacity-70 leading-relaxed" data-i18n="f1.d">セッションごとに CLI とモデルを選択し、同じチャットの途中でも乗り換えて続行（履歴はアプリ側で保持）。画面を閉じてもサーバー側で完走し、完了を Web Push で通知。</p></div>
         <div class="glass rounded-2xl p-6"><div class="text-2xl mb-2">🧠</div><h3 class="font-bold mb-2" data-i18n="f2.t">長期記憶</h3><p class="text-sm opacity-70 leading-relaxed" data-i18n="f2.d">Markdown を正本、DB を検索ミラーに。FTS5＋ベクトルを RRF で融合し、時間表現も解釈。会話後に事実を自動抽出・重複統合。</p></div>
         <div class="glass rounded-2xl p-6"><div class="text-2xl mb-2">🗜️</div><h3 class="font-bold mb-2" data-i18n="f3.t">会話の圧縮</h3><p class="text-sm opacity-70 leading-relaxed" data-i18n="f3.d">長い会話を「目標・制約・決定・現状・残課題」の引き継ぎメモに要約し、プロバイダー別の文脈予算に収める。</p></div>
         <div class="glass rounded-2xl p-6"><div class="text-2xl mb-2">✅</div><h3 class="font-bold mb-2" data-i18n="f4.t">アシスタント操作</h3><p class="text-sm opacity-70 leading-relaxed" data-i18n="f4.d">AI の応答から ToDo 作成・メモ保存・記憶保存を実行。期限付き ToDo はリマインダーとして通知。</p></div>
@@ -266,11 +266,11 @@
   "pv6.n": "OpenAI 兼容，支持思考模式",
   "pv7.c": "HTTP 直连（本地）",
   "pv7.n": "完全本地，无额外费用",
-  "prov.ds": "<b>DeepSeek 有三种用法</b>：① <b>dsh</b>（官方 CLI）② <b>DeepSeek API</b>（HTTP 直连）③ <b>OpenCode 里的免费模型</b>。①②需要 API Key，③用免费额度。失败或额度耗尽时按 <code class=\"k\">dsh → deepseek → claude → codex</code> 自动降级。",
+  "prov.ds": "<b>DeepSeek 有三种用法</b>：① <b>dsh</b>（官方 CLI）② <b>DeepSeek API</b>（HTTP 直连）③ <b>OpenCode 里的免费模型</b>。①②需要 API Key，③用免费额度。失败或额度耗尽时按 <code class=\"k\">antigravity → claude → codex → opencode → dsh</code> 自动降级。",
   "feat.title": "主要功能",
   "feat.desc": "日常使用所需的功能，都装在一台 VPS 和一个 SQLite 里。",
   "f1.t": "多会话",
-  "f1.d": "每个会话单独选 CLI 和模型；关掉页面也会在服务器端跑完，完成后 Web Push 通知。",
+  "f1.d": "每个会话单独选 CLI 和模型，同一个聊天中途也能换提供商继续（历史由应用保存）；关掉页面也会在服务器端跑完，完成后 Web Push 通知。",
   "f2.t": "长期记忆",
   "f2.d": "Markdown 为正本、数据库为检索镜像；FTS5 + 向量 RRF 融合，支持时间表达；对话后自动提取事实并合并重复。",
   "f3.t": "对话压缩",
@@ -363,11 +363,11 @@
   "pv6.n": "OpenAI 호환·사고 모드 지원",
   "pv7.c": "HTTP 직결 (로컬)",
   "pv7.n": "완전 로컬·추가 비용 없음",
-  "prov.ds": "<b>DeepSeek는 세 가지 방식</b>: ① <b>dsh</b>(공식 CLI) ② <b>DeepSeek API</b>(HTTP 직결) ③ <b>OpenCode의 무료 모델</b>. ①②는 API 키가 필요하고 ③은 무료 한도로 동작합니다. 실패·한도 소진 시 <code class=\"k\">dsh → deepseek → claude → codex</code> 순으로 자동 폴백.",
+  "prov.ds": "<b>DeepSeek는 세 가지 방식</b>: ① <b>dsh</b>(공식 CLI) ② <b>DeepSeek API</b>(HTTP 직결) ③ <b>OpenCode의 무료 모델</b>. ①②는 API 키가 필요하고 ③은 무료 한도로 동작합니다. 실패·한도 소진 시 <code class=\"k\">antigravity → claude → codex → opencode → dsh</code> 순으로 자동 폴백.",
   "feat.title": "주요 기능",
   "feat.desc": "매일 쓰기 위한 기능을 VPS 한 대와 SQLite에 담았습니다.",
   "f1.t": "멀티 세션",
-  "f1.d": "세션마다 CLI와 모델을 선택. 화면을 닫아도 서버에서 끝까지 실행하고 완료를 Web Push로 알림.",
+  "f1.d": "세션마다 CLI와 모델을 선택하고, 같은 채팅 도중에도 바꿔서 계속 진행(기록은 앱이 보관). 화면을 닫아도 서버에서 끝까지 실행하고 완료를 Web Push로 알림.",
   "f2.t": "장기 기억",
   "f2.d": "Markdown이 원본, DB는 검색 미러. FTS5 + 벡터를 RRF로 융합하고 시간 표현도 해석. 대화 후 사실 자동 추출·중복 병합.",
   "f3.t": "대화 압축",
@@ -460,11 +460,11 @@
   "pv6.n": "OpenAI-compatible, thinking mode",
   "pv7.c": "Direct HTTP (local)",
   "pv7.n": "Fully local, no extra cost",
-  "prov.ds": "<b>Three ways to use DeepSeek</b>: ① <b>dsh</b> (official CLI), ② the <b>DeepSeek API</b> (direct HTTP), ③ <b>OpenCode's free model</b>. ① and ② need an API key; ③ runs on the free tier. On failure or quota exhaustion it falls back along <code class=\"k\">dsh → deepseek → claude → codex</code>.",
+  "prov.ds": "<b>Three ways to use DeepSeek</b>: ① <b>dsh</b> (official CLI), ② the <b>DeepSeek API</b> (direct HTTP), ③ <b>OpenCode's free model</b>. ① and ② need an API key; ③ runs on the free tier. On failure or quota exhaustion it falls back along <code class=\"k\">antigravity → claude → codex → opencode → dsh</code>.",
   "feat.title": "Features",
   "feat.desc": "Everything needed for daily use, in one VPS and one SQLite file.",
   "f1.t": "Multiple sessions",
-  "f1.d": "Pick a CLI and model per session. Jobs finish on the server even after you close the page, then Web Push tells you.",
+  "f1.d": "Pick a CLI and model per session, and switch mid-chat without losing context (the app keeps the history). Jobs finish on the server even after you close the page, then Web Push tells you.",
   "f2.t": "Long-term memory",
   "f2.d": "Markdown files are the source of truth, the DB a search mirror. FTS5 + vectors fused with RRF, time expressions understood, facts auto-extracted and deduplicated.",
   "f3.t": "Compaction",

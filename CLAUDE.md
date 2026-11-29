@@ -14,8 +14,11 @@ dotnet run --project AiChatApp
 # テスト
 dotnet test AiChatApp.Tests
 
-# 本番相当の再起動（dotnet を直接起動しない）
+# 本番相当の再起動（dotnet を直接起動しない）。既定は「遅延再起動」: ビルド後に AiChatApp/.restart-requested を置き、
+# DeferredRestartService が進行中の回答（このコマンドを実行した AI 自身を含む）が無くなってから自ら終了 → systemd が再起動
 ./restart.sh
+# 即時再起動（進行中の回答は中断注記付きで保存）。人手専用、AI は使わない
+./restart.sh --now
 
 # スキーマ変更時は EF Core マイグレーションを追加（chat.db は削除しない）
 dotnet ef migrations add <Name> --project AiChatApp
@@ -45,10 +48,10 @@ dotnet ef migrations add <Name> --project AiChatApp
 - `GetResponseAsync` / `GetResponseStreamAsync` — 通常チャット。CLI 実行は `Services/Infrastructure/CliExecutorService.cs`（`ICliExecutor`）、それを `ResilientCliExecutor` が包んでフォールバックする
 - **実行時セキュリティ境界**: 全 CLI 実行に `isAdmin ? ExecutionProfile.Workspace : ExecutionProfile.ReadOnly` を注入（非管理者は読み取り専用）。regex ではなくこの profile が権限隔離
 - **アシスタントツール** (`AssistantToolService`): 応答中の `<tool_call>{...}</tool_call>` を解析し `create_todo` / `save_note` / `save_memory` を実行
-- **ポリシー**: `pipelines/policies/*.md` をシステムプロンプトに注入（`AiPromptService`）。`pipelines/` の他ファイルは旧 Harness の名残
+- **ポリシー**: `pipelines/policies/*.md` をシステムプロンプトに注入（`AiPromptService`。bin/ に無ければ作業ディレクトリから読む）。`completion.md` は「進捗報告だけで終えない／restart.sh 後は待たずに終える」規則。`pipelines/` の他ファイルは旧 Harness の名残
 - 設定は `appsettings.json` の `AiSettings`（`DefaultProvider`, `FallbackProvider`, `TimeoutSeconds`, `ChatTimeoutSeconds`, `AgentTimeoutSeconds`, `FirstOutputTimeoutSeconds`, `Resilience`, `ContextCompaction`, `AntigravityFallbackModels`, `MemoryConsolidation`, `SystemPrompts`）。タイムアウトは非活動ベース
 
-**フォールバック** (`ResilientCliExecutor`, `ProviderHealthService`, `ProviderHealthProbeService`, `CliQuotaService`): 失敗が `FailureThreshold` 回続くかクォータ切れを検知したプロバイダーをクールダウンし、`AiSettings:Resilience:FallbackChain`（既定 `dsh → deepseek → claude → codex`）の次へ降格。`AnnounceFallback` で応答に降格を明示。
+**フォールバック** (`ResilientCliExecutor`, `ProviderHealthService`, `ProviderHealthProbeService`, `CliQuotaService`): 失敗が `FailureThreshold` 回続くかクォータ切れを検知したプロバイダーをクールダウンし、`AiSettings:Resilience:FallbackChain`（既定 `antigravity → claude → codex → opencode → dsh`）の次へ降格。`AnnounceFallback` で応答に降格を明示。
 
 **フロントエンド** (`wwwroot/`): HTMX + Tailwind CSS + DaisyUI。サーバーは HTML フラグメントを返す（JSON API は一部）。Markdown は `marked.js` でフロント描画。PWA（`manifest.json`, `sw.js`）。`index.html` の JS は `js/core.js` → `js/chat.js` → `js/views.js` → `js/ops.js` の順に読み込む（グローバル関数で相互参照するため順序を変えない。変更時はブラウザ回帰必須）、CSS は `css/app.css`・`css/app-late.css`。参照 URL の `?v=` は内容変更時に更新（`.js/.css` は1時間キャッシュ）。多言語は `translations.js`、Web Push は `push-notifications.js`。
 - `about.html` — 未ログイン時のトップページ、`architecture.html` — 設計解説記事。どちらも単一ファイルで日/中/韓/英を切替（既定は日本語、`?lang=ja|zh|ko|en` と `localStorage`）。内容は公開版コードと一致させること
@@ -84,5 +87,7 @@ dotnet ef migrations add <Name> --project AiChatApp
 - 全プロバイダーはシングルショット（リクエストごとに新プロセス）。stdin 型 CLI は空の `-p ""` で起動しプロンプトを stdin に書いて EOF で処理開始。これらは EOF まで処理しないため 1 プロセスで複数リクエストは不可
 - **予熱プール** (`_warmPool`, `SupportsPreWarm`): stdin でプロンプトもシステムプロンプトも渡せる CLI のみ。`opencode`/`dsh`/`copilot`/`antigravity`/`claude`/`claudecode` は起動時に引数が必要なため対象外（実質 codex 等のみ）。キーは `{provider}_{workingDir}_{outputFormat}`、死んだ予熱プロセスは冷起動にフォールバック
 - **同時実行枠**: `CliSettings:MaxConcurrentProcesses`（コード既定4、`appsettings.json` は6）を共有、バックグラウンド処理は `MaxConcurrentBackgroundProcesses`（既定2、設定4）で上限。新しいバックグラウンド CLI 呼び出しは `using var backgroundWorkload = CliWorkload.Background();`（AsyncLocal）で囲む
+- **停止・再起動** (`ShutdownCoordinator`, `DeferredRestartService`): チャット回答（stream / background）は `BeginReply` で登録。`ApplicationStopping` で実行中 CLI を kill し、`Restart:DrainSeconds`（既定20）まで保存を待つ。停止中に終わった回答は部分テキスト＋`InterruptedNotice` で保存し Web Push「AI 回复被中断」。停止中は `ResilientCliExecutor` が降格せず、モデル失敗も記録しない。systemd は drop-in で `KillMode=mixed`（子 CLI に直接 SIGTERM を送らせない）。遅延再起動は `Restart:PollSeconds`（3）/`MaxDeferMinutes`（30、超過で強制）
+- **自動続行** (`ProgressOnlyReplyDetector`): CLI が正常終了しても応答が短い進捗報告だけ（「正在运行，稍等」「接下来我会…」等、`AiSettings:AutoContinue:MaxChars` 既定200、疑問文・コード・エラーは除外）なら、`AiService` が一度だけ「继续，并给出结果」で再実行して連結。`AiSettings:AutoContinue:Enabled=false` で無効
 - **無出力ウォッチドッグ**: `AiSettings:FirstOutputTimeoutSeconds:{provider}`（ホットリロード可）を設定したプロバイダーは、その時間 stdout/stderr が無ければ kill して失敗扱い（`ResilientCliExecutor` が降格）。現在は `opencode: 180` のみ。JSON モードの CLI は完了まで正常に無出力なので有効にしないこと
 - opencode は npm 版（1.x）が無料枠切れ時に無出力でハングすることがある。curl 版（`~/.opencode/bin`、2.x）を PATH 先頭に置くのを推奨

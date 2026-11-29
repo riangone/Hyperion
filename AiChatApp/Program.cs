@@ -45,6 +45,16 @@ builder.Services.AddRateLimiter(options =>
 
 var app = builder.Build();
 
+// 停止時：実行中の CLI を止め、進行中の回答を「中断」注記付きで保存し終えるまで待つ（ShutdownCoordinator）
+var shutdownCoordinator = app.Services.GetRequiredService<AiChatApp.Services.Infrastructure.ShutdownCoordinator>();
+app.Lifetime.ApplicationStopping.Register(() =>
+{
+    var pending = shutdownCoordinator.ActiveReplies;
+    var drained = shutdownCoordinator.SignalShutdownAndWait(TimeSpan.FromSeconds(app.Configuration.GetValue("Restart:DrainSeconds", 20)));
+    if (pending > 0)
+        app.Logger.LogWarning("Shutdown: {Pending} reply(ies) were in progress; saved as interrupted: {Drained}", pending, drained);
+});
+
 // Configure Middleware
 app.UseForwardedHeaders(); // レート制限より前に実 IP を設定する
 app.UseMiddleware<AiChatApp.Middleware.OriginCsrfMiddleware>(); // 全写系リクエストの同一オリジン検証（CSRF）

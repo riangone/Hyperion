@@ -21,10 +21,21 @@ public class AiPromptService
     private static readonly SemaphoreSlim _policiesCacheLock = new(1, 1);
     private static FileSystemWatcher? _policyWatcher;
 
+    /// <summary>
+    /// pipelines/policies is not copied to bin/, so with `dotnet bin/.../AiChatApp.dll` (systemd) the base directory has
+    /// no policies; fall back to the working directory (= project dir) so edits apply without a rebuild.
+    /// </summary>
+    internal static string ResolvePoliciesPath()
+    {
+        var fromBase = Path.Combine(AppContext.BaseDirectory, "pipelines", "policies");
+        if (Directory.Exists(fromBase)) return fromBase;
+        return Path.Combine(Directory.GetCurrentDirectory(), "pipelines", "policies");
+    }
+
     public static void InitializeWatcher()
     {
         if (_policyWatcher != null) return;
-        var policiesPath = Path.Combine(AppContext.BaseDirectory, "pipelines", "policies");
+        var policiesPath = ResolvePoliciesPath();
         if (Directory.Exists(policiesPath))
         {
             _policyWatcher = new FileSystemWatcher(policiesPath, "*.md")
@@ -122,7 +133,7 @@ public class AiPromptService
         await _policiesCacheLock.WaitAsync();
         try {
             if (_cachedPolicies != null && category == null) return _cachedPolicies;
-            var path = Path.Combine(AppContext.BaseDirectory, "pipelines", "policies");
+            var path = ResolvePoliciesPath();
             if (!Directory.Exists(path)) return _cachedPolicies = "";
             var files = Directory.GetFiles(path, "*.md");
             if (files.Length == 0) return _cachedPolicies = "";

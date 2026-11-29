@@ -20,6 +20,7 @@ public class AiService
     private readonly AiResponseProcessor _responseProcessor;
     private readonly AssistantToolService _toolService;
     private readonly ConversationCompactionService? _compaction;
+    private readonly ShutdownCoordinator? _shutdown;
 
     public AiService(
         AppDbContext db,
@@ -29,9 +30,11 @@ public class AiService
         AiPromptService promptService,
         AiResponseProcessor responseProcessor,
         AssistantToolService toolService,
-        ConversationCompactionService? compaction = null)
+        ConversationCompactionService? compaction = null,
+        ShutdownCoordinator? shutdown = null)
     {
         _compaction = compaction;
+        _shutdown = shutdown;
         _db = db;
         _cliExecutor = cliExecutor;
         _config = config;
@@ -136,54 +139,33 @@ public class AiService
 
         var prepMs = prepSw.ElapsedMilliseconds;
         var sw = Stopwatch.StartNew();
-        long firstByteMs = -1, firstTokenMs = -1;
-        var fullResponse = new StringBuilder();
-        string? extractedModel = null;
-        int pt = 0, ct = 0, tt = 0;
-
-        var prefixBuffer = new StringBuilder();
-        bool prefixHandled = false;
-        const int maxPrefixBuffer = 16384;
+        var profile = isAdmin ? ExecutionProfile.Workspace : ExecutionProfile.ReadOnly;
         var dynamicFrags = _responseProcessor.BuildDynamicFragments(systemPrompt, fullPrompt);
+        var run = new CliStreamRun(sw);
 
-        var filter = new WorkSummaryStreamFilter();
+        await foreach (var text in RunCliStreamAsync(run, fullPrompt, targetProvider, systemPrompt, prompt, workingDir, model, variant, thinking, profile, dynamicFrags))
+            yield return text;
 
-        await foreach (var chunk in _cliExecutor.ExecuteStreamAsync(fullPrompt, targetProvider, systemPrompt, prompt, workingDir, model: model, variant: variant, thinking: thinking, profile: isAdmin ? ExecutionProfile.Workspace : ExecutionProfile.ReadOnly))
+        // The CLI exited normally but only said "running, please wait" — ask once more for the actual result.
+        if (ShouldAutoContinue(run.Full.ToString()))
         {
-            if (chunk.Text != null)
-            {
-                if (firstByteMs < 0) firstByteMs = sw.ElapsedMilliseconds;
-                fullResponse.Append(chunk.Text);
-                var (toYield, handled) = _responseProcessor.HandlePrefixBuffer(prefixBuffer, chunk.Text, prefixHandled, maxPrefixBuffer, dynamicFrags);
-                prefixHandled = handled;
-                if (toYield != null)
-                {
-                    var filtered = filter.ProcessChunk(toYield);
-                    if (filtered != null)
-                    {
-                        if (firstTokenMs < 0) firstTokenMs = sw.ElapsedMilliseconds;
-                        yield return filtered;
-                    }
-                }
-            }
-            if (chunk.Model != null) extractedModel = chunk.Model;
-            if (chunk.PromptTokens > 0) pt = chunk.PromptTokens;
-            if (chunk.CompletionTokens > 0) ct = chunk.CompletionTokens;
-            if (chunk.TotalTokens > 0) tt = chunk.TotalTokens;
+            _logger.LogInformation("Auto-continue: {Provider} ended its turn with only a progress note ({Chars} chars); asking once more", targetProvider, run.Full.Length);
+            yield return "\n\n";
+            var continuePrompt = $"{fullPrompt}\nAssistant: {run.Full}\nUser: {ProgressOnlyReplyDetector.ContinuePrompt}";
+            var cont = new CliStreamRun(sw);
+            await foreach (var text in RunCliStreamAsync(cont, continuePrompt, targetProvider, systemPrompt, ProgressOnlyReplyDetector.ContinuePrompt, workingDir, model, variant, thinking, profile, dynamicFrags))
+                yield return text;
+            if (cont.Full.Length > 0) run.Full.Append("\n\n").Append(cont.Full);
+            run.ExtractedModel = cont.ExtractedModel ?? run.ExtractedModel;
+            run.PromptTokens += cont.PromptTokens;
+            run.CompletionTokens += cont.CompletionTokens;
+            run.TotalTokens += cont.TotalTokens;
         }
 
-        if (!prefixHandled && prefixBuffer.Length > 0)
-        {
-            var stripped = _responseProcessor.StripEchoedPromptPrefix(prefixBuffer.ToString(), dynamicFrags);
-            if (!string.IsNullOrEmpty(stripped))
-            {
-                var filtered = filter.ProcessChunk(stripped);
-                if (filtered != null) yield return filtered;
-            }
-        }
-
-        var flushed = filter.Flush();
-        if (flushed != null) yield return flushed;
+        var fullResponse = run.Full;
+        var extractedModel = run.ExtractedModel;
+        int pt = run.PromptTokens, ct = run.CompletionTokens, tt = run.TotalTokens;
+        long firstByteMs = run.FirstByteMs, firstTokenMs = run.FirstTokenMs;
 
         sw.Stop();
         // TTFT breakdown: prep = history/system prompt/memory search before the CLI starts;
@@ -204,6 +186,73 @@ public class AiService
         var toolResults = await _toolService.ExecuteToolCallsAsync(fullResponse.ToString(), userId, isAdmin);
         var toolHtml = AssistantToolService.BuildResultsHtml(toolResults);
         if (!string.IsNullOrEmpty(toolHtml)) yield return toolHtml;
+    }
+
+    private sealed class CliStreamRun(Stopwatch sw)
+    {
+        public Stopwatch Clock { get; } = sw;
+        public StringBuilder Full { get; } = new();
+        public string? ExtractedModel { get; set; }
+        public int PromptTokens { get; set; }
+        public int CompletionTokens { get; set; }
+        public int TotalTokens { get; set; }
+        public long FirstByteMs { get; set; } = -1;
+        public long FirstTokenMs { get; set; } = -1;
+    }
+
+    private bool ShouldAutoContinue(string reply)
+    {
+        if (_shutdown?.IsShuttingDown == true) return false;
+        if (!_config.GetValue("AiSettings:AutoContinue:Enabled", true)) return false;
+        var maxChars = _config.GetValue("AiSettings:AutoContinue:MaxChars", ProgressOnlyReplyDetector.DefaultMaxChars);
+        return ProgressOnlyReplyDetector.IsProgressOnly(reply, maxChars);
+    }
+
+    /// <summary>One CLI run: echo-prefix stripping + work-summary filter, accumulating raw text/tokens into <paramref name="run"/>.</summary>
+    private async IAsyncEnumerable<string> RunCliStreamAsync(CliStreamRun run, string fullPrompt, string provider, string? systemPrompt,
+        string userPrompt, string? workingDir, string? model, string? variant, bool thinking, ExecutionProfile profile, HashSet<string> dynamicFrags)
+    {
+        var prefixBuffer = new StringBuilder();
+        bool prefixHandled = false;
+        const int maxPrefixBuffer = 16384;
+        var filter = new WorkSummaryStreamFilter();
+
+        await foreach (var chunk in _cliExecutor.ExecuteStreamAsync(fullPrompt, provider, systemPrompt, userPrompt, workingDir, model: model, variant: variant, thinking: thinking, profile: profile))
+        {
+            if (chunk.Text != null)
+            {
+                if (run.FirstByteMs < 0) run.FirstByteMs = run.Clock.ElapsedMilliseconds;
+                run.Full.Append(chunk.Text);
+                var (toYield, handled) = _responseProcessor.HandlePrefixBuffer(prefixBuffer, chunk.Text, prefixHandled, maxPrefixBuffer, dynamicFrags);
+                prefixHandled = handled;
+                if (toYield != null)
+                {
+                    var filtered = filter.ProcessChunk(toYield);
+                    if (filtered != null)
+                    {
+                        if (run.FirstTokenMs < 0) run.FirstTokenMs = run.Clock.ElapsedMilliseconds;
+                        yield return filtered;
+                    }
+                }
+            }
+            if (chunk.Model != null) run.ExtractedModel = chunk.Model;
+            if (chunk.PromptTokens > 0) run.PromptTokens = chunk.PromptTokens;
+            if (chunk.CompletionTokens > 0) run.CompletionTokens = chunk.CompletionTokens;
+            if (chunk.TotalTokens > 0) run.TotalTokens = chunk.TotalTokens;
+        }
+
+        if (!prefixHandled && prefixBuffer.Length > 0)
+        {
+            var stripped = _responseProcessor.StripEchoedPromptPrefix(prefixBuffer.ToString(), dynamicFrags);
+            if (!string.IsNullOrEmpty(stripped))
+            {
+                var filtered = filter.ProcessChunk(stripped);
+                if (filtered != null) yield return filtered;
+            }
+        }
+
+        var flushed = filter.Flush();
+        if (flushed != null) yield return flushed;
     }
 
     public async Task<string> ExecuteCliDirectAsync(string prompt, string provider, string? systemPrompt = null, string? workingDir = null, string? outputFormat = null)

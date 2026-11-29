@@ -34,3 +34,6 @@ AiChatApp/wwwroot/uploads/
 .vs/
 .vscode/
 .DS_Store
+
+# Deferred restart marker (restart.sh)
+.restart-requested

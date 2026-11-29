@@ -57,6 +57,8 @@ public class CliExecutorService : ICliExecutor, IDisposable
     private readonly IEnumerable<ICliOutputParser> _parsers;
     private readonly IEnumerable<IProviderAdapter> _adapters;
     private readonly AntigravityModelRegistry? _agModels;
+    private readonly ShutdownCoordinator? _shutdown;
+    private bool ShuttingDown => _shutdown?.IsShuttingDown == true;
     private const int MaxAntigravityModelAttempts = 6;
 
     private static bool IsAntigravity(string? provider) => provider?.ToLowerInvariant() is "antigravity" or "gemini";
@@ -92,6 +94,7 @@ public class CliExecutorService : ICliExecutor, IDisposable
         _reaper = new Timer(ReapWarmPool, null, TimeSpan.FromSeconds(60), TimeSpan.FromSeconds(60));
         try { _openAiProviders = serviceProvider.GetService<OpenAiCompatibleProviderRegistry>(); } catch (Exception ex) { _logger.LogDebug(ex, "OpenAiCompatibleProviderRegistry not registered"); }
         _agModels = serviceProvider.GetService<AntigravityModelRegistry>();
+        _shutdown = serviceProvider.GetService<ShutdownCoordinator>();
 
         var parserList = parsers?.ToList() ?? new List<ICliOutputParser>();
         if (!parserList.Any())
@@ -428,6 +431,11 @@ public class CliExecutorService : ICliExecutor, IDisposable
         {
             try { if (!process.HasExited) process.Kill(true); } catch (Exception ex) { _logger.LogTrace(ex, "Failed to kill process on cancellation"); }
         });
+        // Service stopping: end the CLI now so the reply is saved as "interrupted" (ShutdownCoordinator) before exit.
+        using var shutdownRegistration = _shutdown?.ShutdownToken.Register(() =>
+        {
+            try { if (!process.HasExited) process.Kill(true); } catch (Exception ex) { _logger.LogTrace(ex, "Failed to kill process on shutdown"); }
+        });
 
         // Kick off the next pre-warm immediately so it's ready for the following request.
         if (SupportsPreWarm(targetProvider) && !IsTemporaryDirectory(workingDirectory))
@@ -618,7 +626,11 @@ public class CliExecutorService : ICliExecutor, IDisposable
                 int? exitCode = null;
                 try { if (process.HasExited) exitCode = process.ExitCode; } catch (Exception ex) { _logger.LogTrace(ex, "Could not read exit code"); }
                 var msg = activityRef.KillReason ?? ExtractCliErrorMessage(errText);
-                if (attempt != null && _agModels != null && _agModels.RecordFailure(model, errText, exitCode, hadOutput: false))
+                if (ShuttingDown)
+                {
+                    // killed by shutdown: not a CLI/model failure, nothing to report
+                }
+                else if (attempt != null && _agModels != null && _agModels.RecordFailure(model, errText, exitCode, hadOutput: false))
                 {
                     attempt.Retry = true;
                     attempt.Error = msg ?? "empty response";
@@ -714,6 +726,11 @@ public class CliExecutorService : ICliExecutor, IDisposable
         {
             try { if (!process.HasExited) process.Kill(true); } catch (Exception ex) { _logger.LogTrace(ex, "Failed to kill process on cancellation"); }
         });
+        // Service stopping: end the CLI now so the reply is saved as "interrupted" (ShutdownCoordinator) before exit.
+        using var shutdownRegistration = _shutdown?.ShutdownToken.Register(() =>
+        {
+            try { if (!process.HasExited) process.Kill(true); } catch (Exception ex) { _logger.LogTrace(ex, "Failed to kill process on shutdown"); }
+        });
 
         // Kick off the next pre-warm immediately — overlaps with the current AI response time.
         if (SupportsPreWarm(targetProvider) && !IsTemporaryDirectory(workingDirectory))
@@ -799,7 +816,7 @@ public class CliExecutorService : ICliExecutor, IDisposable
             if (IsAntigravity(targetProvider) && _agModels != null)
             {
                 var hadOutput = !string.IsNullOrWhiteSpace(result.Output);
-                if ((!hadOutput || process.ExitCode != 0) && _agModels.RecordFailure(model, stderr, process.ExitCode, hadOutput))
+                if (!ShuttingDown && (!hadOutput || process.ExitCode != 0) && _agModels.RecordFailure(model, stderr, process.ExitCode, hadOutput))
                     throw new AntigravityModelUnavailableException(model, ExtractCliErrorMessage(stderr) ?? "empty response");
             }
             return result;

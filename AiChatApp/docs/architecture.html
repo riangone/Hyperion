@@ -460,7 +460,7 @@
         <ol>
           <li><strong>CLI の差異を吸収する Adapter / OutputParser 層</strong><br />CLI ごとに引数・出力形式（JSONL、テキスト、思考ログ）が違うため、<code>IProviderAdapter</code> にプロバイダー別の起動引数を閉じ込め、出力は Parser で共通化。引数列は Golden Test でバイト単位に固定しています。</li>
           <li><strong>stdin 渡し＋プロセス予熱</strong><br />各 CLI は 1 リクエスト 1 プロセス。プロンプトは stdin に書き込み EOF で実行させます。Claude などは次のリクエスト用プロセスを先に起動しておく予熱プールで起動待ちを短縮（OpenCode / Copilot は引数渡しのため対象外）。</li>
-          <li><strong>ResilientCliExecutor による自動フォールバック</strong><br />同時実行枠（既定 4、バックグラウンドは 2）で制御し、失敗・枠切れ・無出力（ウォッチドッグ）を検知すると <code>FallbackChain</code>（既定 <code>dsh → deepseek → claude → codex</code>）で次のプロバイダーへ。Antigravity は 429 時にモデル単位でも切り替えます。</li>
+          <li><strong>ResilientCliExecutor による自動フォールバック</strong><br />同時実行枠（既定 4、バックグラウンドは 2）で制御し、失敗・枠切れ・無出力（ウォッチドッグ）を検知すると <code>FallbackChain</code>（既定 <code>antigravity → claude → codex → opencode → dsh</code>）で次のプロバイダーへ。Antigravity は 429 時にモデル単位でも切り替えます。</li>
           <li><strong>権限は ExecutionProfile で分離</strong><br />全 CLI 実行に <code>ExecutionProfile</code> を渡し、管理者は <code>Workspace</code>（書き込み可）、その他のユーザーは <code>ReadOnly</code>。正規表現フィルターではなく実行層で権限を切ります。</li>
           <li><strong>データとコードの分離</strong><br />本番 DB・VAPID 鍵・ローカルパスはリポジトリ外（systemd の環境変数と <code>appsettings.Local.json</code>）に置き、OSS として公開しても秘密情報が混ざらない構成です。</li>
         </ol>
@@ -489,6 +489,7 @@
             <thead><tr><th>カテゴリ</th><th>機能概要</th></tr></thead>
             <tbody>
               <tr><td><strong>マルチセッション &amp; バックグラウンド実行</strong></td><td>独立したセッション管理、セッションごとの CLI / モデル切り替え、画面を閉じてもサーバー側で完走するバックグラウンドジョブ</td></tr>
+              <tr><td><strong>途中でプロバイダーを乗り換え</strong></td><td>同じチャット（タスク）の途中で CLI / API / モデルを自由に切り替えて続行できます。会話履歴はアプリの DB に保存され、毎回プロンプトに注入されるため（CLI 固有のセッションに依存しない）、どのプロバイダーに替えても文脈を引き継ぎます。自動降格時も同じ仕組みで続行</td></tr>
               <tr><td><strong>長期記憶</strong></td><td>Markdown ファイルを正本、DB を検索用ミラーとする二重ストア。SQLite FTS5（trigram）＋任意のベクトル検索を RRF で融合、時間表現の解釈、近似重複の統合、会話後の自動記憶抽出</td></tr>
               <tr><td><strong>会話の圧縮</strong></td><td>長い会話は引き継ぎメモ形式（目標・制約・決定事項・試したこと・現状・残課題）に要約し、プロバイダーごとの文脈予算に収める</td></tr>
               <tr><td><strong>アシスタント機能</strong></td><td>AI の応答から ToDo 作成・メモ保存・記憶保存を実行。期限付き ToDo はリマインダーとして Web Push 通知</td></tr>
@@ -643,7 +644,7 @@
         <ol>
           <li><strong>用 Adapter / OutputParser 抹平 CLI 差异</strong><br />各 CLI 的参数、输出格式（JSONL、纯文本、思考日志）都不同。<code>IProviderAdapter</code> 封装每家的启动参数，Parser 统一输出；参数序列由 Golden Test 逐字节锁定。</li>
           <li><strong>stdin 传入 + 进程预热</strong><br />每个请求一个进程，提示词写入 stdin 并发送 EOF 后开始执行。Claude 等提供商会提前启动下一个请求用的进程（预热池）来缩短等待；OpenCode / Copilot 用参数传入提示词，不做预热。</li>
-          <li><strong>ResilientCliExecutor 自动降级</strong><br />用并发闸门（默认 4，后台任务 2）控制进程数；检测到失败、额度耗尽或长时间无输出（看门狗）时，按 <code>FallbackChain</code>（默认 <code>dsh → deepseek → claude → codex</code>）切换到下一个提供商。Antigravity 在 429 时还会按模型切换。</li>
+          <li><strong>ResilientCliExecutor 自动降级</strong><br />用并发闸门（默认 4，后台任务 2）控制进程数；检测到失败、额度耗尽或长时间无输出（看门狗）时，按 <code>FallbackChain</code>（默认 <code>antigravity → claude → codex → opencode → dsh</code>）切换到下一个提供商。Antigravity 在 429 时还会按模型切换。</li>
           <li><strong>用 ExecutionProfile 隔离权限</strong><br />每次 CLI 执行都注入 <code>ExecutionProfile</code>：管理员为 <code>Workspace</code>（可写），其他用户为 <code>ReadOnly</code>。安全边界在执行层，而不是正则过滤。</li>
           <li><strong>数据与代码分离</strong><br />生产数据库、VAPID 密钥、本机路径都放在仓库之外（systemd 环境变量与 <code>appsettings.Local.json</code>），开源也不会混入敏感信息。</li>
         </ol>
@@ -672,6 +673,7 @@
             <thead><tr><th>类别</th><th>功能</th></tr></thead>
             <tbody>
               <tr><td><strong>多会话 &amp; 后台执行</strong></td><td>独立会话管理，按会话切换 CLI / 模型；关掉页面也会在服务器端跑完的后台任务</td></tr>
+              <tr><td><strong>中途更换提供商</strong></td><td>同一个聊天（任务）进行到一半，也可以随时切换 CLI / API / 模型继续执行。会话历史保存在应用自己的数据库里，每次都注入到提示词中（不依赖各 CLI 自己的会话），所以换成哪个提供商都能接上上下文；自动降级时也是同样的机制</td></tr>
               <tr><td><strong>长期记忆</strong></td><td>Markdown 文件为正本、数据库为检索镜像；SQLite FTS5（trigram）+ 可选向量检索，RRF 融合；时间表达解析、近似重复合并、对话后自动提取记忆</td></tr>
               <tr><td><strong>对话压缩</strong></td><td>长对话压缩成交接备忘（目标 / 约束 / 决定 / 尝试过的 / 当前状态 / 待办），并按提供商控制上下文预算</td></tr>
               <tr><td><strong>助手能力</strong></td><td>AI 回复中可直接创建待办、保存笔记、保存记忆；带截止时间的待办会通过 Web Push 提醒</td></tr>
@@ -826,7 +828,7 @@
         <ol>
           <li><strong>CLI 차이를 흡수하는 Adapter / OutputParser 계층</strong><br />CLI마다 인자와 출력 형식(JSONL, 텍스트, 사고 로그)이 다르므로 <code>IProviderAdapter</code>에 프로바이더별 실행 인자를 캡슐화하고 Parser로 출력을 통일합니다. 인자 배열은 Golden Test로 바이트 단위 고정합니다.</li>
           <li><strong>stdin 전달 + 프로세스 예열</strong><br />요청마다 프로세스 하나. 프롬프트를 stdin에 쓰고 EOF로 실행을 시작합니다. Claude 등은 다음 요청용 프로세스를 미리 띄워 두는 예열 풀로 대기 시간을 줄입니다(OpenCode / Copilot은 인자로 전달하므로 제외).</li>
-          <li><strong>ResilientCliExecutor의 자동 폴백</strong><br />동시 실행 슬롯(기본 4, 백그라운드 2)으로 제어하고, 실패·한도 소진·무출력(워치독)을 감지하면 <code>FallbackChain</code>(기본 <code>dsh → deepseek → claude → codex</code>)에 따라 다음 프로바이더로 전환합니다. Antigravity는 429 시 모델 단위로도 전환합니다.</li>
+          <li><strong>ResilientCliExecutor의 자동 폴백</strong><br />동시 실행 슬롯(기본 4, 백그라운드 2)으로 제어하고, 실패·한도 소진·무출력(워치독)을 감지하면 <code>FallbackChain</code>(기본 <code>antigravity → claude → codex → opencode → dsh</code>)에 따라 다음 프로바이더로 전환합니다. Antigravity는 429 시 모델 단위로도 전환합니다.</li>
           <li><strong>ExecutionProfile로 권한 분리</strong><br />모든 CLI 실행에 <code>ExecutionProfile</code>을 주입해 관리자는 <code>Workspace</code>(쓰기 가능), 그 외 사용자는 <code>ReadOnly</code>. 정규식 필터가 아니라 실행 계층에서 권한을 나눕니다.</li>
           <li><strong>데이터와 코드의 분리</strong><br />운영 DB·VAPID 키·로컬 경로는 저장소 밖(systemd 환경 변수와 <code>appsettings.Local.json</code>)에 두어 OSS로 공개해도 비밀 정보가 섞이지 않습니다.</li>
         </ol>
@@ -855,6 +857,7 @@
             <thead><tr><th>분류</th><th>기능</th></tr></thead>
             <tbody>
               <tr><td><strong>멀티 세션 &amp; 백그라운드 실행</strong></td><td>독립 세션 관리, 세션별 CLI / 모델 전환, 화면을 닫아도 서버에서 끝까지 실행되는 백그라운드 작업</td></tr>
+              <tr><td><strong>도중에 프로바이더 교체</strong></td><td>같은 채팅(작업) 도중에도 CLI / API / 모델을 자유롭게 바꿔 계속 진행할 수 있습니다. 대화 기록은 앱 DB에 저장되어 매번 프롬프트에 주입되므로(CLI 고유 세션에 의존하지 않음) 어떤 프로바이더로 바꿔도 문맥이 이어집니다. 자동 강등 시에도 같은 방식</td></tr>
               <tr><td><strong>장기 기억</strong></td><td>Markdown 파일이 원본, DB는 검색용 미러. SQLite FTS5(trigram) + 선택적 벡터 검색을 RRF로 융합, 시간 표현 해석, 유사 중복 병합, 대화 후 자동 기억 추출</td></tr>
               <tr><td><strong>대화 압축</strong></td><td>긴 대화를 인수인계 메모 형식(목표·제약·결정·시도한 것·현재 상태·남은 과제)으로 요약하고 프로바이더별 컨텍스트 예산에 맞춤</td></tr>
               <tr><td><strong>비서 기능</strong></td><td>AI 응답에서 할 일 생성·메모 저장·기억 저장을 실행. 기한이 있는 할 일은 Web Push로 리마인드</td></tr>
@@ -1009,7 +1012,7 @@
         <ol>
           <li><strong>An Adapter / OutputParser layer hides CLI differences</strong><br />Each CLI has its own flags and output format (JSONL, plain text, reasoning logs). <code>IProviderAdapter</code> holds each provider's launch arguments and parsers normalise the output. Golden tests pin the argument lists byte for byte.</li>
           <li><strong>Prompts over stdin, plus pre-warmed processes</strong><br />One process per request: the prompt is written to stdin and EOF starts the run. For Claude and others, a warm pool starts the next process ahead of time to cut startup wait (OpenCode and Copilot take the prompt as an argument, so they're not pre-warmed).</li>
-          <li><strong>Automatic fallback in ResilientCliExecutor</strong><br />Concurrency slots (4 by default, 2 for background work) cap the process count. On failure, quota exhaustion or silence (a no-output watchdog), <code>FallbackChain</code> (default <code>dsh → deepseek → claude → codex</code>) moves to the next provider. Antigravity also switches model on 429.</li>
+          <li><strong>Automatic fallback in ResilientCliExecutor</strong><br />Concurrency slots (4 by default, 2 for background work) cap the process count. On failure, quota exhaustion or silence (a no-output watchdog), <code>FallbackChain</code> (default <code>antigravity → claude → codex → opencode → dsh</code>) moves to the next provider. Antigravity also switches model on 429.</li>
           <li><strong>Permissions enforced by ExecutionProfile</strong><br />Every CLI run gets an <code>ExecutionProfile</code>: <code>Workspace</code> (writable) for admins, <code>ReadOnly</code> for everyone else. The boundary lives in the execution layer, not in regex filters.</li>
           <li><strong>Data kept apart from code</strong><br />The production DB, VAPID keys and local paths live outside the repo (systemd environment variables and <code>appsettings.Local.json</code>), so publishing the code leaks no secrets.</li>
         </ol>
@@ -1038,6 +1041,7 @@
             <thead><tr><th>Area</th><th>What it does</th></tr></thead>
             <tbody>
               <tr><td><strong>Multiple sessions &amp; background runs</strong></td><td>Independent sessions, per-session CLI / model choice, background jobs that keep running on the server after you close the page</td></tr>
+              <tr><td><strong>Switch providers mid-task</strong></td><td>Within one chat (task) you can switch CLI / API / model at any point and carry on. History lives in the app's own DB and is injected into every prompt (no reliance on each CLI's own session), so whichever provider takes over gets the full context. Automatic fallback works the same way</td></tr>
               <tr><td><strong>Long-term memory</strong></td><td>Markdown files are the source of truth and the DB is a search mirror. SQLite FTS5 (trigram) plus optional vector search fused with RRF, time-expression parsing, near-duplicate merging, automatic fact extraction after each chat</td></tr>
               <tr><td><strong>Conversation compaction</strong></td><td>Long chats are condensed into a handover note (goal, constraints, decisions, what was tried, current state, open items) that fits each provider's context budget</td></tr>
               <tr><td><strong>Assistant actions</strong></td><td>AI replies can create to-dos, save notes and save memories; to-dos with a due date trigger Web Push reminders</td></tr>

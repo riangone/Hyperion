@@ -29,6 +29,8 @@ public static class ServiceExtensions
         services.AddSingleton<IBackgroundTaskTracker, BackgroundTaskTracker>();
         services.AddSingleton<InFlightChatRegistry>();
         services.AddSingleton<BackgroundChatJobRegistry>();
+        services.AddSingleton<ShutdownCoordinator>();
+        services.AddHostedService<DeferredRestartService>();
         services.AddSingleton<ICliOutputParser, ClaudeCliOutputParser>();
         services.AddSingleton<ICliOutputParser, OpencodeCliOutputParser>();
         services.AddSingleton<ICliOutputParser, DshCliOutputParser>();
@@ -52,7 +54,8 @@ public static class ServiceExtensions
             sp.GetRequiredService<CliExecutorService>(),
             sp.GetRequiredService<ProviderHealthService>(),
             sp.GetRequiredService<IConfiguration>(),
-            sp.GetRequiredService<ILogger<ResilientCliExecutor>>()));
+            sp.GetRequiredService<ILogger<ResilientCliExecutor>>(),
+            sp.GetRequiredService<ShutdownCoordinator>()));
         services.AddHostedService<ProviderHealthProbeService>();
         services.AddSingleton<ConversationCompactionService>();
         services.AddSingleton<MemoryFileService>();

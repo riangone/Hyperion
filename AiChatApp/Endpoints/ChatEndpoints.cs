@@ -424,7 +424,8 @@ public static class ChatEndpoints
         }).DisableAntiforgery();
 
         group.MapPost("/chat/stream", async (HttpContext context, AppDbContext db, AiService ai,
-            MemoryConsolidationService consolidation, AttachmentService attachmentSvc, InFlightChatRegistry inFlight, ClaimsPrincipal user) => {
+            MemoryConsolidationService consolidation, AttachmentService attachmentSvc, InFlightChatRegistry inFlight,
+            ShutdownCoordinator shutdown, ClaimsPrincipal user) => {
             var form = await context.Request.ReadFormAsync();
             var content = form["content"].ToString();
             if (string.IsNullOrWhiteSpace(content))
@@ -500,6 +501,7 @@ public static class ChatEndpoints
             }
 
             try {
+                using var replyGuard = shutdown.BeginReply(userId, session.Id, "stream");
                 var streamSw = Stopwatch.StartNew();
                 var fullResponse = new StringBuilder();
                 string? streamError = null;
@@ -528,16 +530,26 @@ public static class ChatEndpoints
                 }
 
                 string agentName = provider;
+                // Stopped by a service restart: keep the partial text and mark it, instead of saving it as a normal reply.
+                var interrupted = shutdown.IsShuttingDown;
+                if (interrupted) streamError = null;
                 var responseText = streamError != null
                     ? $"[Error: {streamError}]"
                     : AiResponseProcessor.RemoveDoubledResponse(fullResponse.ToString());
+                if (interrupted) {
+                    responseText = shutdown.AnnotateIfInterrupted(responseText);
+                    await SendFrame($"data: \\n\\n{ShutdownCoordinator.InterruptedNotice}\n\n");
+                }
                 var aMsg = new Message { ChatSessionId = session.Id, Content = responseText, IsAi = true, AgentName = agentName };
                 db.Messages.Add(aMsg);
 
                 session.UpdatedAt = DateTime.UtcNow;
                 await db.SaveChangesAsync();
 
-                if (streamError == null) {
+                if (interrupted) {
+                    await SendFrame("data: [DONE:0:0:0]\n\n");
+                    await TrySendInterruptedPushAsync(context.RequestServices.GetService<WebPushService>(), userId, session.Id, responseText);
+                } else if (streamError == null) {
                     var streamSteps = db.ChangeTracker.Entries<AgentStep>()
                         .Select(e => e.Entity).Where(s => s.MessageId == uMsg.Id).ToList();
                     var spt = streamSteps.Sum(s => s.PromptTokens);
@@ -601,6 +613,7 @@ public static class ChatEndpoints
             BackgroundChatJobRegistry jobs,
             IServiceScopeFactory scopeFactory,
             IBackgroundTaskTracker bgTracker,
+            ShutdownCoordinator shutdown,
             ILoggerFactory loggerFactory,
             ClaimsPrincipal user) =>
         {
@@ -694,8 +707,11 @@ public static class ChatEndpoints
             var capturedAttachmentIds = attachmentIds.ToList();
             var bgLogger = loggerFactory.CreateLogger("AiChatApp.BackgroundChat");
 
+            // Registered before the task starts so a restart requested right now still waits for this reply.
+            var bgReplyGuard = shutdown.BeginReply(userId, capturedSessionId, "background");
             bgTracker.FireAndForget(async () =>
             {
+                using var replyGuard = bgReplyGuard;
                 using var scope = scopeFactory.CreateScope();
                 var bgDb = scope.ServiceProvider.GetRequiredService<AppDbContext>();
                 var bgAi = scope.ServiceProvider.GetRequiredService<AiService>();
@@ -733,7 +749,17 @@ public static class ChatEndpoints
 
                     var bgSession = await bgDb.ChatSessions.FindAsync(capturedSessionId);
 
-                    if (streamError == null)
+                    if (shutdown.IsShuttingDown)
+                    {
+                        var partial = shutdown.AnnotateIfInterrupted(AiResponseProcessor.RemoveDoubledResponse(fullResponse.ToString()));
+                        var aMsg = new Message { ChatSessionId = capturedSessionId, Content = partial, IsAi = true, AgentName = capturedAgentName };
+                        bgDb.Messages.Add(aMsg);
+                        if (bgSession != null) bgSession.UpdatedAt = DateTime.UtcNow;
+                        await bgDb.SaveChangesAsync();
+                        jobs.MarkFailed(capturedJobId, aMsg.Id, ShutdownCoordinator.InterruptedNotice);
+                        await TrySendInterruptedPushAsync(bgWebPush, userId, capturedSessionId, partial);
+                    }
+                    else if (streamError == null)
                     {
                         var responseText = AiResponseProcessor.RemoveDoubledResponse(fullResponse.ToString());
                         var aMsg = new Message
@@ -883,6 +909,17 @@ public static class ChatEndpoints
             if (!jobs.Acknowledge(userId, jobId)) return Results.NotFound();
             return Results.Ok(new { jobId, acknowledged = true });
         }).DisableAntiforgery();
+    }
+
+    private static async Task TrySendInterruptedPushAsync(WebPushService? webPush, int userId, int sessionId, string text)
+    {
+        if (webPush == null) return;
+        try
+        {
+            await webPush.SendNotificationAsync(userId, "AI 回复被中断", BuildPushPreview(text), $"/?session={sessionId}")
+                .WaitAsync(TimeSpan.FromSeconds(5));
+        }
+        catch { /* shutting down: best effort */ }
     }
 
     private static string BuildPushPreview(string responseText)
