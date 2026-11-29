@@ -21,12 +21,12 @@ var/
 
 # Private memory & local overrides
 memory/
-AiChatApp/memory/
+Hyperion/memory/
 appsettings.Production.json
 appsettings.Development.json
 appsettings.Local.json
 uploads/
-AiChatApp/wwwroot/uploads/
+Hyperion/wwwroot/uploads/
 
 # Agent / IDE
 .agents/

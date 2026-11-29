@@ -1,5 +1,5 @@
 #!/bin/bash
-# 2026-10-25 改为由 systemd (aichatapp.service) 管理，开机自启、崩溃自动重启
+# 2026-10-25 改为由 systemd (hyperion.service) 管理，开机自启、崩溃自动重启
 #
 # 用法: ./restart.sh [--now]
 #   默认: 构建后写入重启标记，由服务内的 DeferredRestartService 在没有进行中的回复时自行退出，
@@ -8,15 +8,15 @@
 export PATH="/home/ubuntu/.dotnet:/home/ubuntu/.local/bin:$PATH"
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-SERVICE=aichatapp
-MARKER="$SCRIPT_DIR/AiChatApp/.restart-requested"
+SERVICE=hyperion
+MARKER="$SCRIPT_DIR/Hyperion/.restart-requested"
 NOW=0
 [ "$1" = "--now" ] && NOW=1
 
-echo "[$(date '+%Y-%m-%d %H:%M:%S')] === Restarting AiChatApp ==="
+echo "[$(date '+%Y-%m-%d %H:%M:%S')] === Restarting Hyperion ==="
 
-echo "Building AiChatApp..."
-/home/ubuntu/.dotnet/dotnet build "$SCRIPT_DIR/AiChatApp/AiChatApp.csproj" -c Debug > /dev/null || { echo "ERROR: Build failed."; exit 1; }
+echo "Building Hyperion..."
+/home/ubuntu/.dotnet/dotnet build "$SCRIPT_DIR/Hyperion/Hyperion.csproj" -c Debug > /dev/null || { echo "ERROR: Build failed."; exit 1; }
 
 wait_for_port() {
     for i in $(seq 1 30); do

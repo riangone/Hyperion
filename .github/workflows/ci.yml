@@ -18,10 +18,10 @@ jobs:
           dotnet-version: 10.0.x
 
       - name: Build
-        run: dotnet build AiChatApp --configuration Release
+        run: dotnet build Hyperion --configuration Release
 
       - name: Test
-        run: dotnet test AiChatApp.Tests --configuration Release --logger "trx;LogFileName=results.trx"
+        run: dotnet test Hyperion.Tests --configuration Release --logger "trx;LogFileName=results.trx"
 
       - name: Upload test results
         if: always()

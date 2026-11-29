@@ -26,7 +26,7 @@ VPS 上の複数の AI CLI（`antigravity`、`claude`、`codex`、`copilot`、`o
 - `PATH` 上にインストール・ログイン済みの AI CLI が 1 つ以上（例：`antigravity`、`claude`、`codex`、`opencode`）
 
 ### 1. 設定
-環境ごとの値は `appsettings.json` ではなく、`AiChatApp/appsettings.Local.json`（git 管理外）か環境変数に書きます。
+環境ごとの値は `appsettings.json` ではなく、`Hyperion/appsettings.Local.json`（git 管理外）か環境変数に書きます。
 - `ConnectionStrings:DefaultConnection`：SQLite データベースのパス（既定：`Data Source=chat.db`）
 - `Fido2:RPID` と `Fido2:Origins`：パスキーログインに使うドメイン
 - `FileManager:AllowedRoots`：Web ファイルマネージャーで開けるディレクトリ
@@ -39,6 +39,6 @@ VPS 上の複数の AI CLI（`antigravity`、`claude`、`codex`、`copilot`、`o
 ```bash
 dotnet build
 dotnet test
-dotnet run --project AiChatApp
+dotnet run --project Hyperion
 ```
 ブラウザで `http://localhost:5000` を開きます。

@@ -21,7 +21,7 @@ A self-hosted Web & PWA interface for orchestrating multiple AI CLI tools (`anti
 - At least one AI CLI installed and authenticated in `PATH` (e.g., `antigravity`, `claude`, `codex`, `opencode`, etc.)
 
 ### 1. Configure
-Put environment-specific values in `AiChatApp/appsettings.Local.json` (gitignored) or environment variables, not in `appsettings.json`:
+Put environment-specific values in `Hyperion/appsettings.Local.json` (gitignored) or environment variables, not in `appsettings.json`:
 - `ConnectionStrings:DefaultConnection`: SQLite database path (default: `Data Source=chat.db`).
 - `Fido2:RPID` & `Fido2:Origins`: Your domain for Passkey login.
 - `FileManager:AllowedRoots`: Whitelisted directories for the Web File Manager.
@@ -34,6 +34,6 @@ EF Core Migrations are applied automatically on startup. A reference SQLite sche
 ```bash
 dotnet build
 dotnet test
-dotnet run --project AiChatApp
+dotnet run --project Hyperion
 ```
 Open `http://localhost:5000` in your browser.

@@ -1,5 +1,5 @@
 [Unit]
-Description=AiChatApp local embeddings (fastembed, OpenAI-compatible /v1/embeddings on 127.0.0.1:8091)
+Description=Hyperion local embeddings (fastembed, OpenAI-compatible /v1/embeddings on 127.0.0.1:8091)
 After=network-online.target
 
 [Service]

@@ -6,32 +6,32 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ```bash
 # Build
-dotnet build AiChatApp
+dotnet build Hyperion
 
 # Run (http://localhost:5000)
-dotnet run --project AiChatApp
+dotnet run --project Hyperion
 
 # Test
-dotnet test AiChatApp.Tests
+dotnet test Hyperion.Tests
 
 # Production-style restart (never start dotnet directly). Default is a deferred restart: after building it creates
-# AiChatApp/.restart-requested, and DeferredRestartService exits on its own once no reply is in progress
+# Hyperion/.restart-requested, and DeferredRestartService exits on its own once no reply is in progress
 # (including the reply of the AI that ran this command) → systemd restarts the service
 ./restart.sh
 # Immediate restart (in-progress replies are saved with an interruption notice). For humans only; AI agents must not use it
 ./restart.sh --now
 
 # Add an EF Core migration when the schema changes (never delete chat.db)
-dotnet ef migrations add <Name> --project AiChatApp
+dotnet ef migrations add <Name> --project Hyperion
 ```
 
 ## Database and configuration
 
-- `AiChatApp/chat.db` (the `appsettings.json` default) is for development. The production DB lives outside the repository and is set via the `ConnectionStrings__DefaultConnection` environment variable (systemd drop-in etc.). `*.db` is gitignored. Protection rules: see "Database protection" in AGENTS.md (no deletion, no DROP, no unconditional DELETE).
+- `Hyperion/chat.db` (the `appsettings.json` default) is for development. The production DB lives outside the repository and is set via the `ConnectionStrings__DefaultConnection` environment variable (systemd drop-in etc.). `*.db` is gitignored. Protection rules: see "Database protection" in AGENTS.md (no deletion, no DROP, no unconditional DELETE).
 - `docs/schema.sql` (no data) is the reference for table definitions.
 - On startup `ApplicationExtensions.InitializeDatabaseAsync` applies `Migrations/` with `Database.MigrateAsync()` (old DBs created by `EnsureCreated` get the `InitialCreate` baseline registered automatically). Old migrations such as `AddPaperTrading` are history of split-off features; do not remove them.
 - If no admin user exists one is created: password from `ADMIN_INITIAL_PASSWORD`; if unset, `admin123` in Development, otherwise a random password printed to the log once.
-- **This repository is public.** Environment-specific values (domain, VAPID keys, absolute CLI paths, `FileManager:AllowedRoots`, etc.) go in `AiChatApp/appsettings.Local.json` (gitignored), never back into `appsettings.json`. Do not commit `memory/`, `memory-embeddings.db`, `cache/` or logs either.
+- **This repository is public.** Environment-specific values (domain, VAPID keys, absolute CLI paths, `FileManager:AllowedRoots`, etc.) go in `Hyperion/appsettings.Local.json` (gitignored), never back into `appsettings.json`. Do not commit `memory/`, `memory-embeddings.db`, `cache/` or logs either.
 
 ## Architecture
 
