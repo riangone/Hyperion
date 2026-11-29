@@ -310,11 +310,59 @@ function deleteEntry(path, isDirectory) {
         .catch(console.error);
 }
 
+function renderFileMarkdownPreview() {
+    const previewEl = document.getElementById('file-md-preview');
+    const codeEl = document.getElementById('file-code-element');
+    if (!previewEl || !codeEl) return;
+    const raw = codeEl.textContent || '';
+    try {
+        previewEl.innerHTML = typeof marked !== 'undefined'
+            ? marked.parse(raw || '*Empty file*')
+            : escapeHtml(raw || '');
+        if (window.hljs) {
+            previewEl.querySelectorAll('pre code').forEach(el => hljs.highlightElement(el));
+        }
+    } catch (e) {
+        console.error('Failed to render markdown preview:', e);
+        previewEl.innerHTML = '<div class="alert alert-error text-xs">Failed to render Markdown preview.</div>';
+    }
+}
+
+function toggleFileMarkdownPreview() {
+    const previewEl = document.getElementById('file-md-preview');
+    const preEl = document.getElementById('file-pre-element');
+    const labelEl = document.getElementById('file-md-toggle-label');
+    if (!previewEl || !preEl) return;
+    const showingPreview = !previewEl.classList.contains('hidden');
+    if (showingPreview) {
+        previewEl.classList.add('hidden');
+        preEl.classList.remove('hidden');
+        if (labelEl) labelEl.textContent = 'Preview';
+    } else {
+        renderFileMarkdownPreview();
+        previewEl.classList.remove('hidden');
+        preEl.classList.add('hidden');
+        if (labelEl) labelEl.textContent = 'Source';
+    }
+}
+window.toggleFileMarkdownPreview = toggleFileMarkdownPreview;
+
+document.addEventListener('htmx:afterSwap', (e) => {
+    if (e.detail && e.detail.target && e.detail.target.id === 'files-content') {
+        renderFileMarkdownPreview();
+    }
+});
+
 function enterEditMode(safeRelPath, safeParentDir) {
     const pre = document.getElementById('file-pre-element');
     if (!pre) return;
     const codeEl = document.getElementById('file-code-element');
     const text = codeEl ? codeEl.textContent : pre.textContent;
+
+    const previewEl = document.getElementById('file-md-preview');
+    if (previewEl) previewEl.classList.add('hidden');
+    const mdToggleBtn = document.getElementById('file-md-toggle-btn');
+    if (mdToggleBtn) mdToggleBtn.style.display = 'none';
 
     const textarea = document.createElement('textarea');
     textarea.id = 'file-edit-textarea';
@@ -354,23 +402,43 @@ function exitEditMode(safeRelPath) {
 }
 
 function saveFile(path, newContent) {
+    const saveBtn = document.getElementById('file-save-btn');
+    if (saveBtn) {
+        saveBtn.disabled = true;
+        saveBtn.textContent = 'Saving...';
+    }
     const fd = new FormData();
     fd.append('path', path);
     if (fileRoot) fd.append('root', fileRoot);
     fd.append('content', newContent);
     fd.append('isDirectory', 'false');
     fetch('/api/files', { method: 'POST', body: fd })
-        .then(r => {
+        .then(async r => {
             if (r.ok) {
-                alert('File saved successfully!');
                 viewFile(path);
             } else {
-                alert('Failed to save file');
+                let errMsg = `HTTP ${r.status}`;
+                const txt = await r.text().catch(() => '');
+                try {
+                    const data = JSON.parse(txt);
+                    if (data?.detail || data?.title) errMsg = data.detail || data.title;
+                } catch {
+                    if (txt) errMsg = txt;
+                }
+                alert(`Failed to save file: ${errMsg}`);
+                if (saveBtn) {
+                    saveBtn.disabled = false;
+                    saveBtn.textContent = 'Save';
+                }
             }
         })
         .catch(err => {
             console.error(err);
             alert('Error saving file');
+            if (saveBtn) {
+                saveBtn.disabled = false;
+                saveBtn.textContent = 'Save';
+            }
         });
 }
 

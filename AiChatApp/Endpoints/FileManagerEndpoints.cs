@@ -156,7 +156,7 @@ public static class FileManagerEndpoints
         {
             var safePath = safePathResolver.Resolve(root, path);
             if (safePath == null)
-                return Results.Content(BuildErrorHtml("Access denied"), "text/html");
+                return Results.Problem("Access denied", statusCode: 403);
             try
             {
                 if (isDirectory)
@@ -169,20 +169,24 @@ public static class FileManagerEndpoints
                     Directory.CreateDirectory(dir);
                     await System.IO.File.WriteAllTextAsync(safePath, content ?? "");
                 }
-                return Results.Ok("Created");
+                return Results.Ok("Saved");
             }
             catch (UnauthorizedAccessException)
             {
-                return Results.Content(BuildErrorHtml("Access denied"), "text/html");
+                return Results.Problem("Access denied", statusCode: 403);
             }
-        }).RequireAuthorization("AdminOnly");
+            catch (Exception ex)
+            {
+                return Results.Problem($"Failed to save file: {ex.Message}", statusCode: 500);
+            }
+        }).RequireAuthorization("AdminOnly").DisableAntiforgery();
 
         // POST /api/files/upload → upload multiple files (Admin only)
         group.MapPost("/upload", async (HttpContext ctx, [FromForm] string? path, [FromForm] string? root, SafePathResolver safePathResolver) =>
         {
             var safePath = safePathResolver.Resolve(root, path);
             if (safePath == null)
-                return Results.Content(BuildErrorHtml("Access denied"), "text/html");
+                return Results.Problem("Access denied", statusCode: 403);
             if (!Directory.Exists(safePath))
                 Directory.CreateDirectory(safePath);
 
@@ -204,9 +208,9 @@ public static class FileManagerEndpoints
             }
             catch (Exception ex)
             {
-                return Results.Content(BuildErrorHtml($"Upload failed: {ex.Message}"), "text/html");
+                return Results.Problem($"Upload failed: {ex.Message}", statusCode: 500);
             }
-        }).RequireAuthorization("AdminOnly");
+        }).RequireAuthorization("AdminOnly").DisableAntiforgery();
 
         // DELETE /api/files?path=...&root=... → delete file or directory (Admin only)
         group.MapDelete("/", async (HttpContext ctx, [FromQuery] string? path, [FromQuery] string? root, SafePathResolver safePathResolver) =>
@@ -272,7 +276,7 @@ public static class FileManagerEndpoints
         ".css" => "css",
         ".json" => "json",
         ".xml" => "xml",
-        ".md" => "markdown",
+        ".md" or ".markdown" => "markdown",
         ".py" => "python",
         ".java" => "java",
         ".c" or ".cpp" or ".h" => "cpp",
@@ -555,12 +559,26 @@ public static class FileManagerEndpoints
         }
         breadcrumbsSb.Append($"""<span class="opacity-40">{fileName}</span>""");
 
+        var isMarkdown = !isBinary && language == "markdown";
+
+        var mdToggleBtnHtml = isMarkdown ? """
+            <button onclick="toggleFileMarkdownPreview()" class="btn btn-ghost btn-xs opacity-60 hover:opacity-100 flex items-center gap-1" id="file-md-toggle-btn" title="Toggle Markdown Preview / Source">
+                <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="w-3.5 h-3.5"><path stroke-linecap="round" stroke-linejoin="round" d="M17.25 6.75 22.5 12l-5.25 5.25m-10.5 0L1.5 12l5.25-5.25m7.5-3-4.5 16.5" /></svg>
+                <span class="text-xs font-bold" id="file-md-toggle-label">Source</span>
+            </button>
+        """ : "";
+
         var editBtnHtml = isBinary ? "" : $"""
             <button onclick="enterEditMode('{safeRelPath}', '{safeParentDir}')" class="btn btn-ghost btn-xs opacity-50 hover:opacity-100 flex items-center gap-1" id="file-edit-btn">
                 <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="w-3.5 h-3.5"><path stroke-linecap="round" stroke-linejoin="round" d="m16.862 4.487 1.687-1.688a1.875 1.875 0 1 1 2.652 2.652L6.832 19.82a4.5 4.5 0 0 1-1.897 1.13l-2.685.8.8-2.685a4.5 4.5 0 0 1 1.13-1.897L16.863 4.487Zm0 0L19.5 7.125" /></svg>
                 <span class="text-xs font-bold">Edit</span>
             </button>
         """;
+
+        var preHiddenClass = isMarkdown ? " hidden" : "";
+        var mdPreviewHtml = isMarkdown
+            ? """<div id="file-md-preview" class="markdown prose prose-sm max-w-none bg-base-300/30 p-6 rounded-2xl border border-base-content/5 shadow-inner leading-relaxed flex-1"></div>"""
+            : "";
 
         var contentAreaHtml = isBinary 
             ? $"""
@@ -578,7 +596,8 @@ public static class FileManagerEndpoints
             """
             : $"""
                 <div class="max-w-5xl mx-auto h-full flex flex-col">
-                    <pre id="file-pre-element" class="text-[11px] font-mono whitespace-pre-wrap overflow-x-auto bg-base-300/30 p-5 rounded-2xl border border-base-content/5 shadow-inner leading-relaxed flex-1"><code id="file-code-element" class="language-{language}">{System.Net.WebUtility.HtmlEncode(content)}</code></pre>
+                    {mdPreviewHtml}
+                    <pre id="file-pre-element" class="text-[11px] font-mono whitespace-pre-wrap overflow-x-auto bg-base-300/30 p-5 rounded-2xl border border-base-content/5 shadow-inner leading-relaxed flex-1{preHiddenClass}"><code id="file-code-element" class="language-{language}">{System.Net.WebUtility.HtmlEncode(content)}</code></pre>
                 </div>
             """;
 
@@ -598,6 +617,7 @@ public static class FileManagerEndpoints
                                 <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="w-3.5 h-3.5"><path stroke-linecap="round" stroke-linejoin="round" d="M3 16.5v2.25A2.25 2.25 0 0 0 5.25 21h13.5A2.25 2.25 0 0 0 21 18.75V16.5M16.5 12 12 16.5m0 0L7.5 12m4.5 4.5V3" /></svg>
                                 <span class="text-xs font-bold" data-i18n="download">Download</span>
                             </a>
+                            {mdToggleBtnHtml}
                             {editBtnHtml}
                             <div class="dropdown dropdown-end">
                                 <div tabindex="0" role="button" class="btn btn-ghost btn-xs btn-circle opacity-40 hover:opacity-100" title="Copy Path Options">
