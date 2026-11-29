@@ -1,5 +1,5 @@
 ---
-title: "免 SSH，随手切换 VPS 上的 AI CLI：AI Chat"
+title: "VPS 常驻自主 AI 研发平台「Hyperion」的设计与实现"
 emoji: "🛰️"
 type: "tech"
 topics: ["dotnet", "ai", "cli", "pwa", "vps"]
@@ -11,22 +11,29 @@ published: false
 源代码：https://github.com/riangone/ai-chat
 :::
 
-## 前言：为什么不用 API，而是用“VPS 上的多个 CLI”
+## 核心理念（设计思想）
 
-VPS 上的 AI CLI 会越装越多：Antigravity（agy）、Claude Code、Codex、GitHub Copilot、OpenCode、DeepSeek Harness（dsh）等等。可每次都要 SSH 登录、再挑一个 CLI 来用，很麻烦，用手机更是基本没法用。
-
-**AI Chat** 就是为解决这个问题做的自托管 Web 聊天应用。出发点有四个：
-
-| 动机 | 内容 |
-|---|---|
-| 不用 SSH | 在浏览器里直接调用 VPS 上的 CLI |
-| 切换多个 CLI | 不同任务擅长的模型不一样；额度用完时自动切到别的 CLI |
-| 控制成本 | 灵活使用已订阅的 CLI 额度、**OpenCode 的免费模型**和本地模型，按量付费的 API（如 DeepSeek API）只在需要时使用 |
-| 随处可用 | PWA，网页、手机、电脑用同一个界面；长任务在服务器端跑完，完成后用 Web Push 通知 |
+> **One Hub. Every AI CLI. Always On.**
+> 一个中枢，调度所有 AI CLI，全天候常驻。
 
 :::message
-**核心概念**：一个自托管的 AI 中枢，让你不用 SSH，就能在网页 / 手机 / 电脑上低成本地使用 VPS 上的多个 AI CLI、DeepSeek 和本地模型。它常驻在 VPS 上，既能当个人助手，也能作为让 AI 开发、运维自己站点和服务的平台。
+**“将 VPS 打造为个人的全生命周期自主 AI 研发与运维中枢（类似个人版 OpenAI dots / Meta Muse），通过 Web / 移动端以最低成本调度各类 AI CLI 与模型。”**
 :::
+
+本项目的架构与设计思想，凝聚为以下 **四大核心维度（4 大支柱）**：
+
+| 维度（理念） | 痛点与设计实现 |
+|---|---|
+| **1. 消除操作摩擦<br/>（免 SSH 与全平台移动化）** | 摆脱终端与 SSH 的环境依赖。通过 Web / PWA，支持关掉页面也能在服务器端跑完的后台执行、SSE 实时流式响应、中断保护、Web Push 与邮件通知，在手机上也能平稳持续推进任务。 |
+| **2. 成本与配额最优化<br/>（多 CLI 调度与无缝平替）** | 纯商业 API 费用昂贵，单一 CLI 容易遭遇配额耗尽（Rate Limit）。将已订阅的 CLI 额度（Claude Pro、Codex 等）、免费额度（OpenCode 免费模型、Antigravity CLI）、按量付费 API（DeepSeek API）与本地模型混合组网，**支持单任务内随时任意切换 Provider，并由自动降级链自律接力**。 |
+| **3. 从“问答机器人”走向<br/>“全自主研发与运维助手”** | 拒绝隔离受限的无意义对话。赋予 AI 在 VPS 宿主环境中的受控执行权（Workspace / ReadOnly 权限体系）、项目工作区、受限文件管理与长期记忆沉淀（FTS5 + Vector）。直接在 VPS 上完成代码生成、测试构建、systemd / Caddy 上线发布（如 0101.click）与巡检运维。 |
+| **4. 架构哲学：轻量、独立、高数据主权** | 拒绝过度工程与重型消息队列，以 ASP.NET Core 10 Minimal API + SQLite + Caddy 单进程、极低资源开销稳定运行。易于移植至 Go、Rust、Python、Node.js 等其他技术栈。生产数据库与机密密钥同代码仓库严格物理隔离，确保绝对的数据主权。 |
+
+## 前言：为什么不用 API，而是用“VPS 上的多个 CLI”
+
+VPS 上的 AI CLI 会越装越多：Antigravity（agy）、Claude Code、Codex、GitHub Copilot、OpenCode、DeepSeek Harness（dsh）等等。可每次都要 SSH 登录、再挑一个 CLI 来用，十分繁琐，在手机上更是难以操作。
+
+**Hyperion**（仓库：`riangone/ai-chat`）就是为解决这个问题而构建的自托管 AI 综合执行环境。
 
 因为是个人使用，没有用微服务或消息队列，而是 ASP.NET Core 10（Minimal API）+ EF Core + SQLite、前端 HTMX + Tailwind CSS + DaisyUI 的单进程结构，前面由 Caddy 终结 HTTPS。整体只是“Web 网关 + 子进程执行 + SSE 推送 + SQLite”，结构简单，**也很容易移植到 Go、Node.js、Python、Rust 等其他语言**。
 
@@ -41,7 +48,7 @@ flowchart LR
   end
   subgraph VPS["VPS"]
     C["Caddy (HTTPS)"]
-    A["AI Chat<br/>ASP.NET Core 10"]
+    A["Hyperion<br/>ASP.NET Core 10"]
     D[("SQLite<br/>对话・记忆・待办")]
     subgraph CLI["CLI（子进程）"]
       AG["antigravity / agy"]
@@ -72,7 +79,7 @@ flowchart LR
 | 类型 | 提供商 | 说明 |
 |---|---|---|
 | CLI | `antigravity`（agy） | 默认。通过 `antigravity models` 自动获取模型列表，额度用完时换别的模型重试 |
-| CLI | `claude` / `claudecode` | Claude Code，使用订阅额度 |
+| CLI | `claude` / `claudecode` | Claude Code，使用订阅额度。系统提示词通过 `--system-prompt` 传入 |
 | CLI | `codex` | OpenAI Codex CLI，使用订阅额度 |
 | CLI | `opencode` | **有免费模型**（默认 `opencode/deepseek-v4.1-flash-free`，另有 GLM、MiMo 等） |
 | CLI | `dsh` | DeepSeek Harness，`dsh --profile headless --json` |
@@ -93,7 +100,7 @@ DeepSeek 有三种用法：**dsh CLI（官方 Harness 的 headless 模式）、D
 ```mermaid
 sequenceDiagram
   participant U as 用户
-  participant A as AI Chat
+  participant A as Hyperion
   participant DB as SQLite
   U->>A: 提出请求（antigravity）
   A->>DB: 读取历史
@@ -164,7 +171,7 @@ flowchart LR
 
 ```mermaid
 flowchart LR
-  M["用手机下指令"] --> A["AI Chat"] --> C["CLI 写代码<br/>构建・测试"]
+  M["用手机下指令"] --> A["Hyperion"] --> C["CLI 写代码<br/>构建・测试"]
   C --> S["用 systemd + Caddy 发布"]
   S --> O["监控"]
   O -->|异常| E["邮件通知"]
@@ -208,6 +215,6 @@ flowchart LR
 
 ## 总结
 
-AI Chat 是一个“不用 SSH、在任何终端上、低成本地使用 VPS 上 CLI”的轻量中转层。上下文保存在应用这一侧，所以同一个任务中途也能随意换 CLI，额度用完时的自动降级也就顺理成章。部署在 VPS 上，它既能当个人助手，也能作为让 AI 开发、运维站点和服务的平台。
+Hyperion 是将 VPS 打造为个人的全生命周期自主 AI 研发与运维中枢（个人版 OpenAI dots / Meta Muse），通过 Web / 移动端以最低成本调度各类 AI CLI 与模型的轻量中转层。上下文保存在应用这一侧，所以同一个任务中途也能随意换 CLI，额度用完时的自动降级也就顺理成章。常驻在 VPS 上，它既能当个人助手，也能作为让 AI 自主开发、运维站点和服务的坚实基盘。
 
 适合的人：**有 VPS、有多个 AI CLI（Antigravity / Claude Code / Codex / Copilot / OpenCode / DeepSeek）或本地模型，想压低 API 费用、从手机和电脑上使用的开发者**。如果需要毫秒级的低延迟，或大规模商业多租户运营，选择基于官方 API 的架构更合适。

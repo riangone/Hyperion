@@ -1,5 +1,5 @@
 ---
-title: "SSH なしで VPS の AI CLI を使い分ける：AI Chat"
+title: "VPS 常駐の自律 AI 開発基盤「Hyperion」の設計と実装"
 emoji: "🛰️"
 type: "tech"
 topics: ["dotnet", "ai", "cli", "pwa", "vps"]
@@ -11,22 +11,29 @@ published: false
 ソースコード：https://github.com/riangone/ai-chat
 :::
 
+## コアコンセプト（設計理念）
+
+> **One Hub. Every AI CLI. Always On.**
+> 複数の AI CLI を束ねる、VPS 常駐の自律開発ハブ。
+
+:::message
+**「VPS を個人の全ライフサイクル自律型 AI 開発・運用ハブ（個人版 OpenAI dots / Meta Muse）とし、Web・モバイルから最小コストで複数の AI CLI・モデルを束ねて操る」**
+:::
+
+本プロジェクトの設計思想は、次の **4 つの柱（コア理念）** に集約されます。
+
+| 柱（理念） | 課題と設計アプローチ |
+|---|---|
+| **1. 操作摩擦の解消<br/>（脱 SSH と全プラットフォーム・モバイル化）** | ターミナルや SSH 接続の縛りを解消。Web / PWA により、画面を閉じてもサーバー側で完走するバックグラウンド実行、SSE ストリーミング、中断保護、Web Push / メール通知を備え、スマホからでも安全に作業を継続可能。 |
+| **2. コストと枠の最適化<br/>（複数 CLI 連携とシームレスな代替）** | 商用 API の従量課金は高額化しやすく、単一 CLI は枠切れ（Rate Limit）が起きやすい。契約済みサブスク（Claude Pro、Codex 等）、無料枠（OpenCode 無料モデル、Antigravity CLI）、按量課金 API（DeepSeek API）、ローカルモデルを束ね、**同一チャット内で自由にプロバイダーを切り替え、自動フォールバックで自律継続**。 |
+| **3. 「QA チャット」から<br/>「自律型開発・運用パートナー」へ** | 隔離された対話にとどまらず、VPS ホスト環境への受控実行権限（Workspace / ReadOnly）、プロジェクト作業ディレクトリ、ファイル管理、長期記憶（FTS5 + Vector）を統合。コード生成・テスト・ビルドから systemd / Caddy による公開（0101.click 等）・保守まで自律的に完遂。 |
+| **4. 設計哲学：軽量・独立・完全なデータ主権** | 過度な分散設計やメッセージキューを排し、ASP.NET Core 10 Minimal API + SQLite + Caddy の単一プロセス・低リソース消費で完結。他言語（Go、Rust、Python、Node.js）への移植性も高く、本番 DB や秘密情報はリポジトリ外に厳格隔離して完全なデータ主権を担保。 |
+
 ## はじめに：なぜ API ではなく「VPS 上の複数 CLI」なのか
 
 VPS には Antigravity（agy）、Claude Code、Codex、GitHub Copilot、OpenCode、DeepSeek Harness（dsh）など、AI CLI が自然と増えていきます。ただ、使うたびに SSH でログインして CLI を選び直すのは面倒ですし、スマホからは実質使えません。
 
-**AI Chat** はこの問題を解決するために作った、セルフホスト型の Web チャットです。出発点は次の 4 つです。
-
-| 動機 | 内容 |
-|---|---|
-| SSH なしで使う | ブラウザから VPS 上の CLI をそのまま呼び出す |
-| 複数 CLI を切り替える | 得意なモデルはタスクごとに違う。枠切れ時は別 CLI へ自動で切り替える |
-| コストを抑える | 契約済みサブスクの CLI 枠、**OpenCode の無料モデル**、ローカルモデルを使い分け、従量課金 API（DeepSeek API など）は必要な場面に限る |
-| どこからでも使う | PWA なので Web・スマホ・PC で同じ画面。長い作業はサーバー側で完走させ、完了を Web Push で通知 |
-
-:::message
-**コアコンセプト**：VPS 上の複数 AI CLI・DeepSeek・ローカルモデルを、SSH なしで Web / スマホ / PC から低コストに使うセルフホスト型 AI ハブ。VPS 上で常時動くので、個人アシスタントにも、自分のサイトやサービスを AI に開発・運用させる基盤にもなります。
-:::
+**Hyperion**（リポジトリ：`riangone/ai-chat`）はこの問題を解決するために作った、セルフホスト型の AI 統合実行環境です。
 
 個人運用が前提なので、マイクロサービスやメッセージキューは使わず、ASP.NET Core 10（Minimal API）+ EF Core + SQLite、フロントエンドは HTMX + Tailwind CSS + DaisyUI の単一プロセス構成にしています。前段は Caddy が HTTPS を終端します。構造は「Web ゲートウェイ＋子プロセス実行＋SSE 配信＋SQLite」と単純なので、**Go・Node.js・Python・Rust など他の言語にも移植しやすい**構成です。
 
@@ -41,7 +48,7 @@ flowchart LR
   end
   subgraph VPS["VPS"]
     C["Caddy (HTTPS)"]
-    A["AI Chat<br/>ASP.NET Core 10"]
+    A["Hyperion<br/>ASP.NET Core 10"]
     D[("SQLite<br/>会話・記憶・ToDo")]
     subgraph CLI["CLI（サブプロセス）"]
       AG["antigravity / agy"]
@@ -72,7 +79,7 @@ flowchart LR
 | 種類 | プロバイダー | 備考 |
 |---|---|---|
 | CLI | `antigravity`（agy） | 既定。`antigravity models` でモデル一覧を自動取得し、枠切れ時は別モデルで再試行 |
-| CLI | `claude` / `claudecode` | Claude Code。サブスク枠を利用 |
+| CLI | `claude` / `claudecode` | Claude Code。サブスク枠を利用。システムプロンプトは `--system-prompt` で渡す |
 | CLI | `codex` | OpenAI Codex CLI。サブスク枠を利用 |
 | CLI | `opencode` | **無料モデルあり**（既定 `opencode/deepseek-v4.1-flash-free`。ほかに GLM、MiMo など） |
 | CLI | `dsh` | DeepSeek Harness。`dsh --profile headless --json` |
@@ -93,7 +100,7 @@ CLI ごとの違い（引数、stdin か引数か、JSON 出力の形式）は `
 ```mermaid
 sequenceDiagram
   participant U as ユーザー
-  participant A as AI Chat
+  participant A as Hyperion
   participant DB as SQLite
   U->>A: 依頼（antigravity）
   A->>DB: 履歴を読む
@@ -164,7 +171,7 @@ CLI に長い作業を任せると、「AI が自分で再起動を実行して�
 
 ```mermaid
 flowchart LR
-  M["スマホから指示"] --> A["AI Chat"] --> C["CLI がコードを書く<br/>ビルド・テスト"]
+  M["スマホから指示"] --> A["Hyperion"] --> C["CLI がコードを書く<br/>ビルド・テスト"]
   C --> S["systemd + Caddy で公開"]
   S --> O["監視"]
   O -->|異常| E["メール通知"]
@@ -208,6 +215,6 @@ flowchart LR
 
 ## まとめ
 
-AI Chat は「VPS 上の CLI を、SSH なしで、どの端末からでも、安く使う」ための薄い中継層です。会話の文脈をアプリ側に持つことで、同じタスクの途中でも CLI を自由に乗り換えられ、枠切れ時の自動降格も自然に実現できます。さらに VPS に置けば、個人アシスタントとしても、サイトやサービスを AI に開発・運用させる基盤としても使えます。
+Hyperion は、VPS を個人の全ライフサイクル自律型 AI 開発・運用ハブ（個人版 OpenAI dots / Meta Muse）とし、SSH なしで Web / モバイルから最小コストで複数の AI CLI・モデルを操るための軽量中継層です。会話の文脈をアプリ側に持つことで、同じタスクの途中でも CLI を自由に乗り換えられ、枠切れ時の自動降格も自然に実現できます。さらに VPS に常駐させることで、日常の個人アシスタントとしても、サイトやサービスを AI に自律開発・運用させる基盤としても機能します。
 
 向いているのは、**VPS と複数の AI CLI（Antigravity / Claude Code / Codex / Copilot / OpenCode / DeepSeek）やローカルモデルを持ち、API 費用を抑えながらスマホや PC から使いたい開発者**です。一方、ミリ秒単位の低レイテンシや大規模な商用マルチテナント運用が必要なら、公式 API ベースの構成を選ぶ方が適切です。
