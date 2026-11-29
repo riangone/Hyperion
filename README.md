@@ -1,37 +1,44 @@
 # Hyperion
 
+**日本語** | [English](README.en.md)
+
 > One Hub. Every AI CLI. Always On.
+>
+> 複数の AI CLI を束ねる、VPS 常駐の自律開発ハブ。
 
-A self-hosted Web & PWA interface for orchestrating multiple AI CLI tools (`antigravity`, `claude`, `codex`, `copilot`, `opencode`, `dsh`, etc.) and local LLMs on your VPS — no SSH required. Use your existing CLI subscriptions from desktop or mobile browsers to save API costs.
+VPS 上の複数の AI CLI（`antigravity`、`claude`、`codex`、`copilot`、`opencode`、`dsh` など）とローカル LLM を、SSH なしで Web / PWA から使い分けるためのセルフホスト型ツールです。契約済みの CLI サブスクリプションをそのまま PC やスマートフォンのブラウザから使えるので、API の従量課金を別に払う必要がありません。
 
-## Features
+- 公開サイト：https://ai.0101.click
+- 設計ノート：[architecture.html](https://ai.0101.click/architecture.html)
 
-- **Multi-CLI Orchestration**: Switch seamlessly between multiple AI CLIs on the same server, with unified streaming output, concurrency control, and automatic fallback chains (`ResilientCliExecutor`).
-- **Cross-Device Web & PWA**: Mobile-friendly responsive UI (HTMX + Tailwind CSS + DaisyUI) with PWA installability and RFC 8291/8292 Web Push notifications.
-- **Security**: Cookie auth (BCrypt), WebAuthn / Passkey (FIDO2), CSRF origin enforcement, and role-based access control.
-- **Workspace & File Manager**: Project-scoped sessions, built-in Web File Manager with configurable `AllowedRoots`.
-- **Context Compaction & Memory**: Automatic conversation compaction and optional local vector embedding memory.
+## 主な機能
 
-## Quick Start
+- **複数 CLI の使い分け**：同じサーバー上の AI CLI を自由に切り替えられます。出力はストリーミングで統一され、同時実行数の制御と、失敗時に次の AI へ自動で切り替える仕組み（`ResilientCliExecutor`）があります。1 つの会話の途中で別の AI に交代して作業を続けることもできます。
+- **どの端末でも使える Web / PWA**：スマートフォン対応の画面（HTMX + Tailwind CSS + DaisyUI）。PWA としてインストールでき、Web Push（RFC 8291/8292）で返信完了やリマインダーを通知します。
+- **セキュリティ**：Cookie 認証（BCrypt）、パスキー（WebAuthn / FIDO2）、Origin チェックによる CSRF 対策、ロール別の権限（管理者以外は AI が読み取り専用で動作）。
+- **プロジェクトとファイル管理**：プロジェクト単位の会話と AI 設定、`AllowedRoots` で範囲を限定した Web ファイルマネージャー。
+- **会話の圧縮と記憶**：長い会話の自動要約、長期記憶の自動整理と検索（オプションでローカルの埋め込みベクトル検索）。
 
-### Prerequisites
+## クイックスタート
+
+### 必要なもの
 - .NET 10 SDK
-- At least one AI CLI installed and authenticated in `PATH` (e.g., `antigravity`, `claude`, `codex`, `opencode`, etc.)
+- `PATH` 上にインストール・ログイン済みの AI CLI が 1 つ以上（例：`antigravity`、`claude`、`codex`、`opencode`）
 
-### 1. Configure
-Edit `AiChatApp/appsettings.json` (or create `appsettings.Production.json` / set environment variables):
-- `ConnectionStrings:DefaultConnection`: SQLite database path (default: `Data Source=chat.db`).
-- `Fido2:RPID` & `Fido2:Origins`: Your domain for Passkey login.
-- `FileManager:AllowedRoots`: Whitelisted directories for the Web File Manager.
-- `WebPush:VapidPublicKey` / `VapidPrivateKey` / `VapidSubject`: Optional VAPID keys for Web Push.
+### 1. 設定
+環境ごとの値は `appsettings.json` ではなく、`AiChatApp/appsettings.Local.json`（git 管理外）か環境変数に書きます。
+- `ConnectionStrings:DefaultConnection`：SQLite データベースのパス（既定：`Data Source=chat.db`）
+- `Fido2:RPID` と `Fido2:Origins`：パスキーログインに使うドメイン
+- `FileManager:AllowedRoots`：Web ファイルマネージャーで開けるディレクトリ
+- `WebPush:VapidPublicKey` / `VapidPrivateKey` / `VapidSubject`：Web Push 用の VAPID 鍵（任意）
 
-### 2. Database Schema
-EF Core Migrations are applied automatically on startup. A reference SQLite schema (table definitions only, no data) is also available at [`docs/schema.sql`](docs/schema.sql).
+### 2. データベース
+起動時に EF Core のマイグレーションが自動で適用されます。テーブル定義だけ（データなし）の SQLite スキーマは [`docs/schema.sql`](docs/schema.sql) にあります。
 
-### 3. Build & Run
+### 3. ビルドと起動
 ```bash
 dotnet build
 dotnet test
 dotnet run --project AiChatApp
 ```
-Open `http://localhost:5000` in your browser.
+ブラウザで `http://localhost:5000` を開きます。
