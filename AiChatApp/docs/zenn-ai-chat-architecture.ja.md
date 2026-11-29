@@ -1,5 +1,5 @@
 ---
-title: "SSH なしで VPS 上の複数 AI CLI を Web・スマホから使う：AI Chat の設計と実装"
+title: "SSH なしで VPS の AI CLI を使い分ける：AI Chat"
 emoji: "🛰️"
 type: "tech"
 topics: ["dotnet", "ai", "cli", "pwa", "vps"]
@@ -13,7 +13,7 @@ published: false
 
 ## はじめに：なぜ API ではなく「VPS 上の複数 CLI」なのか
 
-VPS には Antigravity（agy）、Claude Code、Codex、OpenCode、DeepSeek Harness（dsh）など、AI CLI が自然と増えていきます。ただ、使うたびに SSH でログインして CLI を選び直すのは面倒ですし、スマホからは実質使えません。
+VPS には Antigravity（agy）、Claude Code、Codex、GitHub Copilot、OpenCode、DeepSeek Harness（dsh）など、AI CLI が自然と増えていきます。ただ、使うたびに SSH でログインして CLI を選び直すのは面倒ですし、スマホからは実質使えません。
 
 **AI Chat** はこの問題を解決するために作った、セルフホスト型の Web チャットです。出発点は次の 4 つです。
 
@@ -21,18 +21,23 @@ VPS には Antigravity（agy）、Claude Code、Codex、OpenCode、DeepSeek Harn
 |---|---|
 | SSH なしで使う | ブラウザから VPS 上の CLI をそのまま呼び出す |
 | 複数 CLI を切り替える | 得意なモデルはタスクごとに違う。枠切れ時は別 CLI へ自動で切り替える |
-| コストを抑える | 従量課金の API ではなく、契約済みサブスクや CLI の無料枠を使い切る |
+| コストを抑える | 契約済みサブスクの CLI 枠、**OpenCode の無料モデル**、ローカルモデルを使い分け、従量課金 API（DeepSeek API など）は必要な場面に限る |
 | どこからでも使う | PWA なので Web・スマホ・PC で同じ画面。長い作業はサーバー側で完走させ、完了を Web Push で通知 |
 
-バックエンドは ASP.NET Core 10（Minimal API）+ EF Core + SQLite、フロントエンドは HTMX + Tailwind CSS + DaisyUI です。中身は「CLI をサブプロセスとして起動し、標準入出力を中継する」だけなので、**Node.js・Python・Go など他の言語にも移植しやすい**構成です。
+:::message
+**コアコンセプト**：VPS 上の複数 AI CLI・DeepSeek・ローカルモデルを、SSH なしで Web / スマホ / PC から低コストに使うセルフホスト型 AI ハブ。VPS 上で常時動くので、個人アシスタントにも、自分のサイトやサービスを AI に開発・運用させる基盤にもなります。
+:::
+
+個人運用が前提なので、マイクロサービスやメッセージキューは使わず、ASP.NET Core 10（Minimal API）+ EF Core + SQLite、フロントエンドは HTMX + Tailwind CSS + DaisyUI の単一プロセス構成にしています。前段は Caddy が HTTPS を終端します。構造は「Web ゲートウェイ＋子プロセス実行＋SSE 配信＋SQLite」と単純なので、**Go・Node.js・Python・Rust など他の言語にも移植しやすい**構成です。
 
 ## 全体構成
 
 ```mermaid
 flowchart LR
   subgraph Client["クライアント"]
-    P["スマホ (PWA)"]
-    W["PC ブラウザ"]
+    P["スマホ (PWA)<br/>Passkey / Web Push"]
+    W["PC ブラウザ<br/>マルチセッション"]
+    M["メール<br/>VPS 監視・バックアップ"]
   end
   subgraph VPS["VPS"]
     C["Caddy (HTTPS)"]
@@ -56,6 +61,7 @@ flowchart LR
   A --> CLI
   A --> HTTP
   A -.->|Web Push| P
+  VPS -.->|監視・バックアップ通知| M
 ```
 
 - エンドポイントは 12 モジュール（認証・チャット・記憶・スキル・CLI・プロジェクト・ToDo・メモ・ファイル・通知・添付・入力履歴）。
@@ -65,16 +71,16 @@ flowchart LR
 
 | 種類 | プロバイダー | 備考 |
 |---|---|---|
-| CLI | `antigravity`（agy） | 既定。`antigravity models` でモデル一覧を自動取得 |
-| CLI | `claude` / `claudecode` | Claude Code |
-| CLI | `codex` | OpenAI Codex CLI |
-| CLI | `opencode` | **無料モデルあり**（既定 `opencode/deepseek-v4.1-flash-free`） |
+| CLI | `antigravity`（agy） | 既定。`antigravity models` でモデル一覧を自動取得し、枠切れ時は別モデルで再試行 |
+| CLI | `claude` / `claudecode` | Claude Code。サブスク枠を利用 |
+| CLI | `codex` | OpenAI Codex CLI。サブスク枠を利用 |
+| CLI | `opencode` | **無料モデルあり**（既定 `opencode/deepseek-v4.1-flash-free`。ほかに GLM、MiMo など） |
 | CLI | `dsh` | DeepSeek Harness。`dsh --profile headless --json` |
 | CLI | `copilot` | GitHub Copilot CLI |
-| HTTP | `deepseek` | DeepSeek API 直結（SSE） |
-| HTTP | `lmstudio` / `llamacpp` | ローカルモデル（OpenAI 互換 `/v1/chat/completions`） |
+| HTTP | `deepseek` | DeepSeek API 直結（SSE）。動的モデル取得・思考モード対応 |
+| HTTP | `lmstudio` / `llamacpp` | ローカルモデル（OpenAI 互換 `/v1/chat/completions`）。完全ローカル・追加費用なし |
 
-DeepSeek は **dsh CLI・DeepSeek API・OpenCode の無料モデル** の 3 通りで使えます。
+DeepSeek は **dsh CLI（公式 Harness の headless モード）・DeepSeek API（HTTP 直結・ストリーミング）・OpenCode の無料モデル** の 3 通りで使えます。前の 2 つは API キーが必要で、OpenCode は無料枠で動きます。
 
 CLI ごとの違い（引数、stdin か引数か、JSON 出力の形式）は `IProviderAdapter` と `ICliOutputParser` に閉じ込めています。引数列は `ProviderAdapterGoldenTests` でバイト単位に固定しているので、意図しない変更はテストで気付けます。
 
@@ -116,15 +122,35 @@ flowchart LR
 
 ## コア設計 3：プロセス管理
 
-- 全プロバイダーはシングルショット（1 リクエスト 1 プロセス）。
-- 同時実行は `MaxConcurrentProcesses` で上限を設け、バックグラウンド処理には別枠（`MaxConcurrentBackgroundProcesses`）を用意しています。
-- 非管理者のリクエストには `ExecutionProfile.ReadOnly` を必ず付けます。権限の分離は正規表現でのチェックではなく、この実行プロファイルで行っています。
+- 全プロバイダーはシングルショット（1 リクエスト 1 プロセス）。stdin 型の CLI はプロンプトを stdin に書き込み、EOF で実行を始めます。
+- 起動時に引数（システムプロンプトやモデル指定）が必要な Antigravity / Claude / OpenCode / dsh / Copilot は都度起動します。プロンプトとシステムプロンプトを両方 stdin で受け取れる Codex などだけ、次のリクエスト用のプロセスを予熱プールで先に起動しておきます。
+- 同時実行は `MaxConcurrentProcesses`（設定値 6）で上限を設け、バックグラウンド処理には別枠（`MaxConcurrentBackgroundProcesses`、設定値 4）を用意しています。
+- 権限は実行プロファイルで分けています。管理者は `ExecutionProfile.Workspace`（書き込み可）、それ以外は `ExecutionProfile.ReadOnly` を必ず付けます。正規表現でのチェックには頼りません。
 
 ## コア設計 4：記憶とアシスタント機能
 
 - **長期記憶**：`memory/user_{id}/*.md` が正本、DB の `LongTermMemories` は検索用のミラーです。SQLite FTS5（trigram）に、任意でベクトル検索（ローカルの埋め込みサーバー）を加え、RRF で順位を融合します。「先週」「2026-10」のような時間の表現も解釈します。
 - **自動統合**：応答のあと、記憶すべき事実を抽出し、似た既存の記憶とマージします（裏付け回数 `EvidenceCount` を加算）。
 - **アシスタント操作**：応答に含まれる `<tool_call>` から ToDo 作成・メモ保存・記憶保存を実行します。期限付き ToDo は `ReminderService` が Web Push で通知します。
+
+## コア設計 5：応答を途中で切らない
+
+CLI に長い作業を任せると、「AI が自分で再起動を実行して応答ごと消える」「CLI が途中報告だけで終わる」といった切れ方が起きます。これを 4 段で防いでいます。
+
+| 対策 | 仕組み |
+|---|---|
+| 遅延再起動 | `./restart.sh` はビルド後に `.restart-requested` を置くだけ。`DeferredRestartService` が進行中の応答がなくなるのを待って自分で終了し、systemd が起動し直します（確認 3 秒ごと、最長 30 分で強制）。AI が実行しても自分の応答は切れません |
+| 中断の明示 | 停止時は `ShutdownCoordinator` が実行中の CLI を止め、途中までの応答を「中断されました」の注記付きで保存し、Web Push で通知します（保存は最大 20 秒待機）。停止による失敗は降格にもモデル障害にも数えません |
+| 完了ルール | システムプロンプトに `completion.md` を注入し、「途中報告で終わらない」「restart.sh の後は待たずに終える」ことを指示します |
+| 自動続行 | それでも「実行中です、お待ちください」のような短い途中報告（既定 200 文字以内）だけで終わった場合、`ProgressOnlyReplyDetector` が検知して 1 回だけ続きを依頼し、結果をつなげます |
+
+## そのほかの主要機能
+
+| カテゴリ | 内容 |
+|---|---|
+| マルチセッション・バックグラウンド実行 | セッションごとに CLI / モデルを選べ、画面を閉じてもサーバー側で最後まで実行。完了は Web Push で通知 |
+| ワークスペース連携 | プロジェクト単位の作業ディレクトリとシステムプロンプト・優先プロバイダー設定、許可ルート内に限定した Web ファイルマネージャー、添付ファイル |
+| 会話の圧縮 | 長い会話は引き継ぎメモ形式に要約し、プロバイダーごとの文脈予算に収める |
 
 ## VPS に置くと何ができるか
 
@@ -155,18 +181,33 @@ flowchart LR
 
 ## セキュリティ
 
-- Cookie 認証 + BCrypt、Passkey（FIDO2）。
+- Cookie 認証 + BCrypt、Passkey（WebAuthn / FIDO2）。
 - Origin / Referer を照合する CSRF ミドルウェア。
 - ファイル操作は `SafePathResolver` で `FileManager:AllowedRoots` の内側に限定。
 - 非管理者は読み取り専用の実行プロファイル。
+- 本番 DB・VAPID 鍵・ローカルパスはリポジトリの外（systemd の環境変数と `appsettings.Local.json`）に置くので、OSS として公開しても秘密情報が混ざりません。
 
-## 弱み
+## 強み
 
-- CLI の出力形式が変わると、パーサーの追従が必要です。
-- サブスクの利用規約や CLI の無料枠は変わることがあります。
-- 通知チャネルが Web Push とメールに限られます。
-- 1 台の VPS + SQLite 前提なので、多人数での利用には向きません。
+- **コスト効率**：サブスクの CLI 枠、OpenCode の無料モデル、ローカルモデルを横断して使え、従量課金は必要な分だけ。
+- **SSH 不要・スマホで完結**：ブラウザを開くだけで VPS 上の CLI を操作し、結果は通知で受け取れる。
+- **ベンダーロックインの回避**：単一モデルに依存せず、用途に応じた使い分けと、障害・枠切れ時の自動フォールバックが効く。
+- **VPS 環境と直結**：CLI が VPS 上のリポジトリやツールに直接触れるので、チャットにとどまらず開発・デプロイ・運用の手足になる。
+- **データ主権と軽量運用**：会話・記憶・ベクトルはすべて自分の SQLite に収まり、小さな VPS でも動く。
+- **言語に依存しない設計**：構造が単純なので、.NET 以外の言語にも移植しやすい。
+
+## 弱み・トレードオフ
+
+- **初回応答の遅延**：リクエストごとにプロセスを起動するので、HTTP API 直結より初動が数秒遅くなりやすい。
+- **上流 CLI の仕様変更**：CLI のアップデートで引数や出力形式が変わると、Adapter / Parser の修正が必要。
+- **利用規約・レート制限**：個人向けの CLI 枠に依存するので、大人数のマルチテナント商用運用には向かない。サブスクの規約や無料枠も変わることがある。
+- **セキュリティ境界の責任**：VPS 上で CLI を実行する以上、認証・HTTPS・許可ルート・ExecutionProfile の設定ミスは影響が大きい。
+- **通知チャネルが少ない**：Web Push とメールのみ。
+- **単一ノード前提**：1 台の VPS + SQLite なので、水平スケールや多人数での同時利用には向かない。
+- **メタデータの限界**：API ほど厳密なトークン数や構造化出力が取れない場面がある。
 
 ## まとめ
 
 AI Chat は「VPS 上の CLI を、SSH なしで、どの端末からでも、安く使う」ための薄い中継層です。会話の文脈をアプリ側に持つことで、同じタスクの途中でも CLI を自由に乗り換えられ、枠切れ時の自動降格も自然に実現できます。さらに VPS に置けば、個人アシスタントとしても、サイトやサービスを AI に開発・運用させる基盤としても使えます。
+
+向いているのは、**VPS と複数の AI CLI（Antigravity / Claude Code / Codex / Copilot / OpenCode / DeepSeek）やローカルモデルを持ち、API 費用を抑えながらスマホや PC から使いたい開発者**です。一方、ミリ秒単位の低レイテンシや大規模な商用マルチテナント運用が必要なら、公式 API ベースの構成を選ぶ方が適切です。

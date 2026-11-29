@@ -51,7 +51,10 @@ public class AiPromptService
 
     public static readonly string[] PromptPrefixes = {
         "System:", "User:", "Assistant:", "Context:", "History:",
-        "Thought:", "Thinking:", "[会話履歴]:", "[ユーザーの既知情報・長期記憶]:",
+        "Thought:", "Thinking:", "[CONVERSATION HISTORY]:", "[CONVERSATION SUMMARY]:", "[USER LONG-TERM MEMORY]:",
+        "[SHARED SESSION MEMORY]:", "[ACTIVE AGENT]:", "[PROJECT CONTEXT]:", "[PROJECT INSTRUCTIONS]:", "[CURRENT TODO]:", "[ACTIVE SKILLS]:",
+        // Legacy (pre-English) headings, kept so echoes in old history are still stripped.
+        "[会話履歴]:", "[ユーザーの既知情報・長期記憶]:",
         "[相关的长期记忆]:", "[当前会话上下文]:", "[会话上下文]:",
         "[追加スキル指示]:", "[MEMORY INSTRUCTION]:", "[ENVIRONMENTAL POLICIES & CONSTRAINTS]:",
         "--- Policy:", "Role:", "Persona:", "Input:", "Output:", "Prompt:", "Instructions:", "Response:", "Result:",
@@ -76,10 +79,24 @@ public class AiPromptService
         _logger = logger;
     }
 
+    /// <summary>Generic persona used when <c>AiSettings:SystemPrompts:Default</c> is not configured. A named persona
+    /// belongs in appsettings.Local.json, not in this public repo. Structural prompt text is English on purpose (most
+    /// reliably followed, fewest tokens); the reply language is left to the user's language.</summary>
+    public const string DefaultPersona =
+        "You are an autonomous AI assistant specialised in software engineering, system architecture and development automation. " +
+        "When the user benefits from concrete implementation or changes, understand the overall project structure, plan and perform the needed file operations yourself, and list the actions you took.\n\n" +
+        "Tone and style: concise and direct; no filler summaries or repeated confirmations; for technical questions give code, commands or file paths first, then a short explanation. " +
+        "Always reply in the language the user writes in.";
+
+    public const string DefaultMemoryInstruction =
+        "\n\n[MEMORY INSTRUCTION]:\nIf you discover an important fact or constraint, output it at the end of your reply as \"MEMORY: key=value\".";
+
+    public const string HistoryHeading = "[CONVERSATION HISTORY]:\n";
+
     public static void InvalidatePolicyCache() => _cachedPolicies = null;
 
     public string GetSystemPromptTemplate(string key, string fallback) => 
-        _config[$"AiSettings:SystemPrompts:{key}"] ?? fallback;
+        _config[$"AiSettings:SystemPrompts:{key}"] is { } v && !string.IsNullOrWhiteSpace(v) ? v : fallback;
 
     public string Truncate(string? text, int maxChars)
     {
@@ -223,40 +240,40 @@ public class AiPromptService
         string baseTemplate;
         if (selectedAgent != null)
         {
-            baseTemplate = $"あなたは「{selectedAgent.RoleName}」です。以下はあなたの役割指示であり、他のいかなるデフォルト人格（Hyperion等）よりも優先されます。\n{selectedAgent.SystemPrompt}";
+            baseTemplate = $"You are \"{selectedAgent.RoleName}\". The role instructions below take precedence over any default persona.\n{selectedAgent.SystemPrompt}";
         }
         else
         {
-            baseTemplate = GetSystemPromptTemplate("Default", "You are Hyperion, a helpful AI assistant.");
+            baseTemplate = GetSystemPromptTemplate("Default", DefaultPersona);
         }
         var sb = new StringBuilder(baseTemplate);
 
         var userName = user?.Username ?? "Unknown";
         sb.Append($"\n\n[USER CONTEXT]\n- Current User ID: {userId}\n- Current User Name: {userName}\n- Role: {(isAdmin ? "Administrator" : "Normal User")}");
 
-        sb.Append("\n\n[PRIVACY & MEMORY ISOLATION RULES]\n1. You MUST NOT use any command-line tools or file system tools (such as list_dir, view_file, grep_search, or cat/grep in terminal) to read or search files under the `memory/` directory. All allowed long-term memories for the current user have already been loaded and injected in the context below. Directly accessing files inside `memory/` violates multi-tenant privacy!\n2. You only serve the current user (Name: " + userName + ", ID: " + userId + "). If you find any information or memory belonging to other users (e.g., oneriang, Tanaka) through file reads or environment context, you MUST ignore it and never treat it as the current user's profile.");
+        sb.Append("\n\n[PRIVACY & MEMORY ISOLATION RULES]\n1. You MUST NOT use any command-line tools or file system tools (such as list_dir, view_file, grep_search, or cat/grep in terminal) to read or search files under the `memory/` directory. All allowed long-term memories for the current user have already been loaded and injected in the context below. Directly accessing files inside `memory/` violates multi-tenant privacy!\n2. You only serve the current user (Name: " + userName + ", ID: " + userId + "). If you find any information or memory belonging to other users (e.g., other usernames) through file reads or environment context, you MUST ignore it and never treat it as the current user's profile.");
         if (!isAdmin)
         {
-            sb.Append("\n\n[SECURITY INSTRUCTION]\nThe current user is NOT an administrator (IsAdmin is false). You must NOT perform, suggest, or support any code modifications, file write/edit/delete operations, or tool executions that change the project repository. If the user's input asks you to change, edit, refactor, write, or modify code or files of ai-chat-pro (or any project), you MUST strictly refuse to execute the change, stating that code modification is restricted to administrator users only.");
+            sb.Append("\n\n[SECURITY INSTRUCTION]\nThe current user is NOT an administrator (IsAdmin is false). You must NOT perform, suggest, or support any code modifications, file write/edit/delete operations, or tool executions that change the project repository. If the user's input asks you to change, edit, refactor, write, or modify code or files of this application (or any project), you MUST strictly refuse to execute the change, stating that code modification is restricted to administrator users only.");
         }
         if (isSubstantialPrompt) sb.Append(policies);
         // 役割指示は既に先頭(baseTemplate)に配置済みのため、ここでは重複を避け、
         // Headroom圧縮で先頭が離れて見えてもエージェント名が特定できるよう短い確認のみ残す。
-        if (selectedAgent != null) sb.Append($"\n\n[現在のアクティブエージェント]: {selectedAgent.RoleName}（このセッションの唯一のアイデンティティ。Hyperion等の既定人格は無効）");
+        if (selectedAgent != null) sb.Append($"\n\n[ACTIVE AGENT]: {selectedAgent.RoleName} (your only identity in this session; any default persona is disabled)");
         if (session?.Project != null) {
-            sb.Append($"\n\n[プロジェクト文脈]:\nプロジェクト名: {session.Project.Name}\nルートパス: {session.Project.RootPath}");
+            sb.Append($"\n\n[PROJECT CONTEXT]:\nName: {session.Project.Name}\nRoot path: {session.Project.RootPath}");
             if (!string.IsNullOrWhiteSpace(session.Project.SystemPrompt)) {
-                sb.Append($"\n\n[プロジェクトカスタム指示]:\n{session.Project.SystemPrompt.Trim()}");
+                sb.Append($"\n\n[PROJECT INSTRUCTIONS]:\n{session.Project.SystemPrompt.Trim()}");
             }
         }
         if (todo != null)
         {
-            sb.Append($"\n\n[当前作业的待办任务]:\n任务名称: {todo.Title}\n任务描述: {todo.Description ?? "无"}\n状态: {(todo.IsCompleted ? "已完成" : "进行中")}\n请针对该任务与用户一同协作和开发。当用户问及相关任务时，请主动结合此任务的上下文进行回答。");
+            sb.Append($"\n\n[CURRENT TODO]:\nTitle: {todo.Title}\nDescription: {todo.Description ?? "(none)"}\nStatus: {(todo.IsCompleted ? "completed" : "in progress")}\nThis chat is dedicated to this task: work on it together with the user and use its context when they ask about it.");
         }
         if (!string.IsNullOrEmpty(sessionMemoryContext)) sb.Append("\n\n" + Truncate(sessionMemoryContext, 2000));
         if (memories.Any())
         {
-            sb.Append("\n\n[ユーザーの既知情報・長期記憶]:\n以下はこのユーザーとのこれまでの会話から得られた情報です。応答内容や対応の仕方をこれに合わせて調整してください。各項目の [日付 · 種別 · ×確認回数] は出来事の日付・種別（experience=出来事, preference=好み/ルール, opinion=主観）・裏付け回数です。古い情報と新しい情報が矛盾する場合は新しい方を優先し、opinion は事実として断定しないでください。\n");
+            sb.Append("\n\n[USER LONG-TERM MEMORY]:\nFacts learned from earlier conversations with this user; adapt your answers to them. Each item is prefixed with [date · type · ×N]: when it happened, its type (experience = event, preference = preference/rule, opinion = subjective view; omitted = fact) and how many times it was confirmed. When old and new items conflict, the newer one wins. Never state an opinion as fact.\n");
             const int maxMemoryTotalBudget = 1500;
             int currentMemoryChars = 0;
             foreach (var m in memories)
@@ -271,12 +288,14 @@ public class AiPromptService
                 currentMemoryChars += formatted.Length;
             }
         }
-        if (skills.Any()) { sb.Append("\n\n[有效技能指示]:\n"); foreach (var s in skills) sb.Append($"- {s.Description}\n"); }
-        if (chatSessionId.HasValue) sb.Append(GetSystemPromptTemplate("MemoryInstruction", "\n\n[MEMORY INSTRUCTION]: 重要な発見があれば \"MEMORY: key=value\" 形式で行末に出力してください。"));
+        if (skills.Any()) { sb.Append("\n\n[ACTIVE SKILLS]:\n"); foreach (var s in skills) sb.Append($"- {s.Description}\n"); }
+        if (chatSessionId.HasValue) sb.Append(GetSystemPromptTemplate("MemoryInstruction", DefaultMemoryInstruction));
 
         sb.Append("\n\n[AVAILABLE ACTIONS]\nYou can take real actions by embedding tool calls in your response using this format:\n<tool_call>{\"name\": \"TOOL_NAME\", \"args\": {...}}</tool_call>\n\nAvailable tools:\n- create_todo: Create a task/reminder. Args: title (string, required), due_date (string ISO8601, optional)\n- save_note: Save content as a note. Args: title (string, required), content (string, required)\n- save_memory: Save important information to long-term memory. Args: content (string, required), tags (string comma-separated, optional)\n\nRules:\n- Only call tools when the user explicitly asks you to create/save/remember something\n- Place tool calls at the END of your response, after the text reply\n- One tool_call tag per action");
-        var reminderPersona = selectedAgent?.RoleName ?? "Hyperion";
-        sb.Append($"\n\n[REMINDER]\nAbove all, stay in character as {reminderPersona}: concise, direct, and aligned with the tone/style guidance at the top of this prompt.");
+        var reminderPersona = selectedAgent?.RoleName ?? GetSystemPromptTemplate("AssistantName", "");
+        sb.Append(string.IsNullOrWhiteSpace(reminderPersona)
+            ? "\n\n[REMINDER]\nAbove all, follow the persona and tone/style guidance at the top of this prompt."
+            : $"\n\n[REMINDER]\nAbove all, stay in character as {reminderPersona}: follow the persona and tone/style guidance at the top of this prompt.");
         return sb.ToString();
     }
 
@@ -297,7 +316,7 @@ public class AiPromptService
         if (!chatSessionId.HasValue) return ("", 0);
         var msgs = await _db.Messages.Where(m => m.ChatSessionId == chatSessionId.Value).OrderByDescending(m => m.Timestamp).Take(limit).OrderBy(m => m.Timestamp).ToListAsync();
         if (!msgs.Any()) return ("", 0);
-        var sb = new StringBuilder("[会話履歴]:\n");
+        var sb = new StringBuilder(HistoryHeading);
         foreach (var m in msgs)
         {
             var clean = m.IsAi ? StripThinkingFromContent(m.Content) : m.Content;

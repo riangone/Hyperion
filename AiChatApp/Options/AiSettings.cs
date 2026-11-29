@@ -16,4 +16,6 @@ public class SystemPromptSettings
     public string Default { get; set; } = "";
     public string TitleGenerator { get; set; } = "";
     public string MemoryInstruction { get; set; } = "";
+    /// <summary>Optional persona name used in the closing [REMINDER]; set it with a named persona in appsettings.Local.json.</summary>
+    public string AssistantName { get; set; } = "";
 }

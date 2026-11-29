@@ -1,6 +1,6 @@
 {
   "name": "default",
-  "description": "標準3段階パイプライン: Orchestrator → Executor → Reviewer",
+  "description": "Standard 3-stage pipeline: Orchestrator → Executor → Reviewer",
   "maxRetries": 2,
   "stages": [
     {

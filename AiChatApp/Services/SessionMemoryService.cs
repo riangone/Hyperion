@@ -73,7 +73,7 @@ public class SessionMemoryService
             .OrderBy(m => m.CreatedAt)
             .ToList();
 
-        var sb = new StringBuilder("\n[共有セッションメモリ]:\n");
+        var sb = new StringBuilder("\n[SHARED SESSION MEMORY]:\n");
         foreach (var m in memories)
         {
             sb.AppendLine($"- {m.Key}: {m.Value} (by {m.AgentName})");

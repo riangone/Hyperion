@@ -5,13 +5,13 @@ namespace AiChatApp.Services;
 /// <summary>
 /// Detects a CLI turn that ended with only a progress note ("测试正在运行，稍等片刻", "接下来我会…", "Let me run the tests")
 /// instead of a result. CLIs sometimes end their turn while a background command is still running; the app sees a
-/// normal exit, so AiService asks once more ("继续，并给出结果") instead of saving the stub as the final answer.
+/// normal exit, so AiService asks once more (<see cref="ContinuePrompt"/>) instead of saving the stub as the final answer.
 /// </summary>
 public static class ProgressOnlyReplyDetector
 {
     public const int DefaultMaxChars = 200;
     public const string ContinuePrompt =
-        "继续。上一轮你只给了进度说明就结束了。请把刚才的工作做完（需要的话重新执行命令并等待它结束），然后直接给出最终结果。";
+        "Continue. Your last turn ended with only a progress note. Finish that work (re-run the command and wait for it to complete if needed), then give the final result directly. Reply in the same language as the conversation above.";
 
     private static readonly Regex ProgressPattern = new(
         // zh

@@ -5,89 +5,91 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 ## Commands
 
 ```bash
-# ビルド
+# Build
 dotnet build AiChatApp
 
-# 実行 (http://localhost:5000)
+# Run (http://localhost:5000)
 dotnet run --project AiChatApp
 
-# テスト
+# Test
 dotnet test AiChatApp.Tests
 
-# 本番相当の再起動（dotnet を直接起動しない）。既定は「遅延再起動」: ビルド後に AiChatApp/.restart-requested を置き、
-# DeferredRestartService が進行中の回答（このコマンドを実行した AI 自身を含む）が無くなってから自ら終了 → systemd が再起動
+# Production-style restart (never start dotnet directly). Default is a deferred restart: after building it creates
+# AiChatApp/.restart-requested, and DeferredRestartService exits on its own once no reply is in progress
+# (including the reply of the AI that ran this command) → systemd restarts the service
 ./restart.sh
-# 即時再起動（進行中の回答は中断注記付きで保存）。人手専用、AI は使わない
+# Immediate restart (in-progress replies are saved with an interruption notice). For humans only; AI agents must not use it
 ./restart.sh --now
 
-# スキーマ変更時は EF Core マイグレーションを追加（chat.db は削除しない）
+# Add an EF Core migration when the schema changes (never delete chat.db)
 dotnet ef migrations add <Name> --project AiChatApp
 ```
 
-## データベースと設定
+## Database and configuration
 
-- `AiChatApp/chat.db`（`appsettings.json` の既定値）は開発用。本番 DB はリポジトリ外に置き、環境変数 `ConnectionStrings__DefaultConnection`（systemd drop-in 等）で指定する。`*.db` は gitignore 済み。保護ルールは AGENTS.md「数据库保护」参照（削除・DROP・無条件 DELETE 禁止）。
-- テーブル定義の参照用に `docs/schema.sql`（データなし）がある。
-- 起動時に `ApplicationExtensions.InitializeDatabaseAsync` が `Database.MigrateAsync()` で `Migrations/` を適用（旧 `EnsureCreated` 製 DB には `InitialCreate` 基線を自動登録）。`AddPaperTrading` 等の旧マイグレーションは分離済み機能の履歴なので消さないこと。
-- admin ユーザーが無ければ作成：パスワードは `ADMIN_INITIAL_PASSWORD`、未設定なら Development は `admin123`、それ以外はランダム生成してログに一度だけ出力。
-- **このリポジトリは公開**。ドメイン・VAPID 鍵・CLI の絶対パス・`FileManager:AllowedRoots` など環境固有の値は `AiChatApp/appsettings.Local.json`（gitignore 済み）に書き、`appsettings.json` に戻さない。`memory/`・`memory-embeddings.db`・`cache/`・ログもコミットしない。
+- `AiChatApp/chat.db` (the `appsettings.json` default) is for development. The production DB lives outside the repository and is set via the `ConnectionStrings__DefaultConnection` environment variable (systemd drop-in etc.). `*.db` is gitignored. Protection rules: see "Database protection" in AGENTS.md (no deletion, no DROP, no unconditional DELETE).
+- `docs/schema.sql` (no data) is the reference for table definitions.
+- On startup `ApplicationExtensions.InitializeDatabaseAsync` applies `Migrations/` with `Database.MigrateAsync()` (old DBs created by `EnsureCreated` get the `InitialCreate` baseline registered automatically). Old migrations such as `AddPaperTrading` are history of split-off features; do not remove them.
+- If no admin user exists one is created: password from `ADMIN_INITIAL_PASSWORD`; if unset, `admin123` in Development, otherwise a random password printed to the log once.
+- **This repository is public.** Environment-specific values (domain, VAPID keys, absolute CLI paths, `FileManager:AllowedRoots`, etc.) go in `AiChatApp/appsettings.Local.json` (gitignored), never back into `appsettings.json`. Do not commit `memory/`, `memory-embeddings.db`, `cache/` or logs either.
 
 ## Architecture
 
-**バックエンド**: ASP.NET Core 10 Minimal API。`Program.cs` はサービス登録（`Extensions/ServiceExtensions.cs`）と `app.MapXxxEndpoints()` 呼び出しのみ。実ロジックは `Endpoints/` の静的クラスと `Services/`。
+**Backend**: ASP.NET Core 10 Minimal API. `Program.cs` only registers services (`Extensions/ServiceExtensions.cs`) and calls `app.MapXxxEndpoints()`. The real logic is in the static classes under `Endpoints/` and in `Services/`.
 
-**エンドポイント**（`Program.cs` が 12 個の `MapXxxEndpoints()` を呼ぶ）:
-- `AuthEndpoints` — ログイン/登録/ログアウト、Passkey（FIDO2、`PasskeyService`）、パスワード変更、`/`・`/about` の振り分け
-- `ChatEndpoints` — セッション管理、SSE ストリーミング（`/api/chat/stream`）、バックグラウンド実行（`/api/chat/background`、`BackgroundChatJobRegistry`）、プロバイダー/モデル選択（`/api/models`、`/api/providers/health`）
-- `MemoryEndpoints`, `SkillEndpoints`, `CliEndpoints`, `ProjectEndpoints`, `InputHistoryEndpoints`, `TodoEndpoints`, `NotesEndpoints`, `FileManagerEndpoints`, `NotificationEndpoints`（Web Push 購読）, `AttachmentEndpoints`
-- 2026-10-25 に別プロジェクトへ分離済み（戻さないこと）: 模擬取引・単語帳・英語コース・資産管理・写真管理。協調マルチエージェント（DAG）・Harness・SignalR・Council・Pulse 等も公開版には含まれない
+**Endpoints** (`Program.cs` calls 12 `MapXxxEndpoints()`):
+- `AuthEndpoints` — login/register/logout, Passkey (FIDO2, `PasskeyService`), password change, routing of `/` and `/about`
+- `ChatEndpoints` — session management, SSE streaming (`/api/chat/stream`), background runs (`/api/chat/background`, `BackgroundChatJobRegistry`), provider/model selection (`/api/models`, `/api/providers/health`)
+- `MemoryEndpoints`, `SkillEndpoints`, `CliEndpoints`, `ProjectEndpoints`, `InputHistoryEndpoints`, `TodoEndpoints`, `NotesEndpoints`, `FileManagerEndpoints`, `NotificationEndpoints` (Web Push subscriptions), `AttachmentEndpoints`
+- Split into separate projects on 2026-10-25 (do not bring them back): paper trading, vocabulary book, English course, asset management, photo management. Cooperative multi-agent (DAG), Harness, SignalR, Council, Pulse etc. are not part of the public version either
 
-**データ層**: EF Core + SQLite (`Data/AppDbContext.cs`)。`Models/`: `User`, `Message`（`ChatSession` 同居）, `AgentStep`, `AgentProfile`, `Project`（`SystemPrompt`/`PreferredProvider`/`PreferredModel`/`PreferredVariant` でプロジェクト単位の AI 設定）, `LongTermMemory`, `SessionMemory`, `Skill`, `Note`, `TodoItem`, `InputHistory`, `Attachment`, `PushSubscription`, `UserPasskey`。
+**Data layer**: EF Core + SQLite (`Data/AppDbContext.cs`). `Models/`: `User`, `Message` (with `ChatSession`), `AgentStep`, `AgentProfile`, `Project` (per-project AI settings via `SystemPrompt`/`PreferredProvider`/`PreferredModel`/`PreferredVariant`), `LongTermMemory`, `SessionMemory`, `Skill`, `Note`, `TodoItem`, `InputHistory`, `Attachment`, `PushSubscription`, `UserPasskey`.
 
-**AI 統合** (`Services/AiService.cs`, `AiPromptService.cs`, `AiResponseProcessor.cs`):
-- `GetResponseAsync` / `GetResponseStreamAsync` — 通常チャット。CLI 実行は `Services/Infrastructure/CliExecutorService.cs`（`ICliExecutor`）、それを `ResilientCliExecutor` が包んでフォールバックする
-- **実行時セキュリティ境界**: 全 CLI 実行に `isAdmin ? ExecutionProfile.Workspace : ExecutionProfile.ReadOnly` を注入（非管理者は読み取り専用）。regex ではなくこの profile が権限隔離
-- **アシスタントツール** (`AssistantToolService`): 応答中の `<tool_call>{...}</tool_call>` を解析し `create_todo` / `save_note` / `save_memory` を実行
-- **ポリシー**: `pipelines/policies/*.md` をシステムプロンプトに注入（`AiPromptService`。bin/ に無ければ作業ディレクトリから読む）。`completion.md` は「進捗報告だけで終えない／restart.sh 後は待たずに終える」規則。`pipelines/` の他ファイルは旧 Harness の名残
-- 設定は `appsettings.json` の `AiSettings`（`DefaultProvider`, `FallbackProvider`, `TimeoutSeconds`, `ChatTimeoutSeconds`, `AgentTimeoutSeconds`, `FirstOutputTimeoutSeconds`, `Resilience`, `ContextCompaction`, `AntigravityFallbackModels`, `MemoryConsolidation`, `SystemPrompts`）。タイムアウトは非活動ベース
+**AI integration** (`Services/AiService.cs`, `AiPromptService.cs`, `AiResponseProcessor.cs`):
+- `GetResponseAsync` / `GetResponseStreamAsync` — normal chat. CLI execution is `Services/Infrastructure/CliExecutorService.cs` (`ICliExecutor`), wrapped by `ResilientCliExecutor` for fallback
+- **Runtime security boundary**: every CLI run gets `isAdmin ? ExecutionProfile.Workspace : ExecutionProfile.ReadOnly` (non-admins are read-only). Permission isolation is this profile, not regexes
+- **Assistant tools** (`AssistantToolService`): parses `<tool_call>{...}</tool_call>` in replies and runs `create_todo` / `save_note` / `save_memory`
+- **Policies**: `pipelines/policies/*.md` are injected into the system prompt (`AiPromptService`; read from the working directory if missing in bin/). `completion.md` is the "do not end with a progress note / end without waiting after restart.sh" rule. Other files in `pipelines/` are leftovers of the old Harness
+- **Prompt language**: fixed instructions, structural headings (`[CONVERSATION HISTORY]`, `[USER LONG-TERM MEMORY]`, etc.), title generation, policies, agent docs (`AGENTS.md`, `CLAUDE.md`, `GEMINI.md`) and `SKILL.md` files are all English (enforced by `PromptLanguageTests`). The reply language follows the user. The persona (`SystemPrompts:Default`/`AssistantName`) lives in `appsettings.Local.json`; when unset, `AiPromptService.DefaultPersona` (a generic, unnamed persona) is used. Old Japanese headings remain in `PromptPrefixes` only to strip echoes
+- Settings are `AiSettings` in `appsettings.json` (`DefaultProvider`, `FallbackProvider`, `TimeoutSeconds`, `ChatTimeoutSeconds`, `AgentTimeoutSeconds`, `FirstOutputTimeoutSeconds`, `Resilience`, `ContextCompaction`, `AntigravityFallbackModels`, `MemoryConsolidation`, `SystemPrompts`). Timeouts are inactivity-based
 
-**フォールバック** (`ResilientCliExecutor`, `ProviderHealthService`, `ProviderHealthProbeService`, `CliQuotaService`): 失敗が `FailureThreshold` 回続くかクォータ切れを検知したプロバイダーをクールダウンし、`AiSettings:Resilience:FallbackChain`（既定 `antigravity → claude → codex → opencode → dsh`）の次へ降格。`AnnounceFallback` で応答に降格を明示。
+**Fallback** (`ResilientCliExecutor`, `ProviderHealthService`, `ProviderHealthProbeService`, `CliQuotaService`): a provider that fails `FailureThreshold` times in a row or hits its quota is put on cooldown and requests move to the next one in `AiSettings:Resilience:FallbackChain` (default `antigravity → claude → codex → opencode → dsh`). `AnnounceFallback` makes the downgrade visible in the reply.
 
-**フロントエンド** (`wwwroot/`): HTMX + Tailwind CSS + DaisyUI。サーバーは HTML フラグメントを返す（JSON API は一部）。Markdown は `marked.js` でフロント描画。PWA（`manifest.json`, `sw.js`）。`index.html` の JS は `js/core.js` → `js/chat.js` → `js/views.js` → `js/ops.js` の順に読み込む（グローバル関数で相互参照するため順序を変えない。変更時はブラウザ回帰必須）、CSS は `css/app.css`・`css/app-late.css`。参照 URL の `?v=` は内容変更時に更新（`.js/.css` は1時間キャッシュ）。多言語は `translations.js`、Web Push は `push-notifications.js`。
-- `about.html` — 未ログイン時のトップページ、`architecture.html` — 設計解説記事。どちらも単一ファイルで日/中/韓/英を切替（既定は日本語、`?lang=ja|zh|ko|en` と `localStorage`）。内容は公開版コードと一致させること
+**Frontend** (`wwwroot/`): HTMX + Tailwind CSS + DaisyUI. The server returns HTML fragments (some JSON APIs). Markdown is rendered client-side with `marked.js`. PWA (`manifest.json`, `sw.js`). `index.html` loads JS in the order `js/core.js` → `js/chat.js` → `js/views.js` → `js/ops.js` (they reference each other through globals, so keep the order; any change needs a browser regression check). CSS is `css/app.css` and `css/app-late.css`. Bump the `?v=` in referencing URLs when content changes (`.js/.css` are cached for 1 hour). i18n is `translations.js`, Web Push is `push-notifications.js`.
+- `about.html` — top page for logged-out users; `architecture.html` — design article. Each is a single file switching between Japanese/Chinese/Korean/English (default Japanese, `?lang=ja|zh|ko|en` and `localStorage`). Keep their content consistent with the public code
 
-**バックグラウンドサービス**: `ReminderService`（Todo 期限の Web Push 通知）、`ProviderHealthProbeService`（クールダウン中プロバイダーの定期プローブ）、`EmbeddingWarmupService`（起動15秒後に埋め込みを一括補完）。
+**Background services**: `ReminderService` (Web Push for Todo due dates), `ProviderHealthProbeService` (periodic probes of providers on cooldown), `EmbeddingWarmupService` (backfills embeddings 15 seconds after startup).
 
-**通知**: アプリ内は Web Push のみ（`WebPushService`、VAPID 鍵は `appsettings.Local.json`）。応答完了とリマインダーで送る。メール/SNS 連携はアプリには無い。
+**Notifications**: inside the app only Web Push (`WebPushService`, VAPID keys in `appsettings.Local.json`), sent on reply completion and for reminders. The app has no email/SNS integration.
 
 ## Key Patterns
 
-- **メモリ注入**: `BuildSystemPromptAsync` → `MemorySearchService.SearchAsync`。FTS5（`tokenize='trigram'`）候補を `BuildFtsMatchQuery`（3文字以上の語を OR、CJK 連続文字列は 3-gram 分割）で最大200件取得 → `CalculateRefinedScore` で再ランク。`Memory:Embedding:Enabled=true` なら `Services/Memory/HybridMemoryRanker` が OpenAI 互換 `/v1/embeddings` でベクトル順位を作り RRF 融合。ベクトルは sidecar `memory-embeddings.db`（`UpdatedAt` で無効化、バックグラウンド補完）。埋め込みサーバーは `tools/embedding-server/server.py`（fastembed `paraphrase-multilingual-MiniLM-L12-v2`、384次元、既定 `127.0.0.1:8091/v1`）。失敗時はキーワードのみに自動退避。検索クエリは現在のメッセージ（60字未満なら直前文脈の末尾600字を付加、`AiPromptService.BuildRetrievalQuery`）。候補を `maxResults×4` 取得後 `MemorySimilarity.Diversify`（文字 trigram の Jaccard≥0.6 / 包含率≥0.85）で近似重複を除き Top5
-- **時間・種別・裏付け**: `LongTermMemory` に `FactType`（world/experience/preference/opinion）・`OccurredAt`・`EvidenceCount`（近似重複マージで +1）。クエリに時間表現（昨天/先週/last month/2026-10 等、`TemporalQueryParser`）があれば時間チャネルも RRF 融合（`HybridMemoryRanker.FuseMany`）。注入時は `MemoryPromptFormatter` が `[日付 · 種別 · ×N]` を前置
-- **記憶の二重ストア**: `memory/user_{id}/*.md` が正、`LongTermMemories` は検索用ミラー（`SourceFile` 列で対応）。キャッシュ初回ロード時に `MemoryFileService.ReconcileDbAsync` がファイルと DB を突き合わせる。近似重複の一括整理は `POST /api/memories/dedupe?dryRun=true|false`
-- **自動記憶統合**: 応答後に `MemoryConsolidationService.TryConsolidateAsync` を fire-and-forget。近似度（`MemorySimilarity`）で既存記憶とマージ。プロバイダーは `MemoryConsolidation:Provider`、空なら `DefaultProvider`
-- **スキル注入**: `MemorySearchService.SearchSkillsAsync` で現在のメッセージと `Skill.TriggerKeywords` を照合（ASCII は単語境界、CJK は部分一致、空ならグローバル）。ファイル版スキルは `SkillManagerService` が `AgentSkills/System/*/SKILL.md`（同梱）と `AgentSkills/User/` から読む（`AgentSkills:BasePath` で変更可）
-- **プロジェクト文脈**: `ChatSession.ProjectId` で紐付け。`Project.RootPath` を CLI の作業ディレクトリに、`Project.SystemPrompt`・`Agents` をシステムプロンプトに注入、`Preferred*` でプロバイダー/モデルを上書き
-- **会話履歴の予算**: `AiSettings:ContextCompaction` の `TriggerChars`/`HistoryLimit`/`PerMessageChars`/`RecentMessages`/`HistoryBudgetChars` は `Providers:{provider}:*` で上書き可（lmstudio/llamacpp は小さめ）。圧縮要約は引き継ぎメモ形式（Goal / Constraints（原文）/ Decisions / Tried / Current state / Open items）、`ConversationCompactionService`
-- **認証**: Cookie 認証 + BCrypt、Passkey（FIDO2。`Fido2:ServerDomain`/`Origins` は `appsettings.Local.json` で本番ドメインに）。フォーム POST には `.DisableAntiforgery()`
-- **CSRF**: `Middleware/OriginCsrfMiddleware.cs` が Cookie 付き POST/PUT/PATCH/DELETE で Origin（なければ Referer）と Host を照合（不一致 403）。両方無い非ブラウザクライアントは通す。`Security:Csrf:Mode` = Enforce/LogOnly/Off、`Security:Csrf:AllowedOrigins`
-- **パス安全**: ファイル操作は `SafePathResolver` 経由で `FileManager:AllowedRoots` 内に制限
-- **HTML レンダリング**: エンドポイント内でフラグメントを生成、内容は `HtmlEncode` 済み
+- **Memory injection**: `BuildSystemPromptAsync` → `MemorySearchService.SearchAsync`. Up to 200 FTS5 (`tokenize='trigram'`) candidates via `BuildFtsMatchQuery` (OR of terms with 3+ chars; CJK runs split into 3-grams), re-ranked by `CalculateRefinedScore`. With `Memory:Embedding:Enabled=true`, `Services/Memory/HybridMemoryRanker` builds a vector ranking through an OpenAI-compatible `/v1/embeddings` and fuses it with RRF. Vectors live in the sidecar `memory-embeddings.db` (invalidated by `UpdatedAt`, backfilled in the background). The embedding server is `tools/embedding-server/server.py` (fastembed `paraphrase-multilingual-MiniLM-L12-v2`, 384 dims, default `127.0.0.1:8091/v1`). On failure it falls back to keywords only. The search query is the current message (if under 60 chars, the last 600 chars of the preceding context are appended; `AiPromptService.BuildRetrievalQuery`). It fetches `maxResults×4` candidates, then `MemorySimilarity.Diversify` (character-trigram Jaccard ≥ 0.6 / containment ≥ 0.85) removes near-duplicates and keeps the top 5
+- **Time, type and evidence**: `LongTermMemory` has `FactType` (world/experience/preference/opinion), `OccurredAt` and `EvidenceCount` (+1 when a near-duplicate is merged). If the query contains a time expression (e.g. "yesterday", "last week", "last month", "2026-10" in Chinese, Japanese or English; `TemporalQueryParser`), a time channel is also fused with RRF (`HybridMemoryRanker.FuseMany`). When injected, `MemoryPromptFormatter` prefixes `[date · type · ×N]`
+- **Dual memory store**: `memory/user_{id}/*.md` is the source of truth; `LongTermMemories` is a search mirror (linked by the `SourceFile` column). On first cache load `MemoryFileService.ReconcileDbAsync` reconciles files with the DB. Bulk near-duplicate cleanup: `POST /api/memories/dedupe?dryRun=true|false`
+- **Automatic memory consolidation**: after each reply `MemoryConsolidationService.TryConsolidateAsync` runs fire-and-forget and merges with existing memories by similarity (`MemorySimilarity`). Provider: `MemoryConsolidation:Provider`, or `DefaultProvider` when empty
+- **Skill injection**: `MemorySearchService.SearchSkillsAsync` matches the current message against `Skill.TriggerKeywords` (word boundaries for ASCII, substring for CJK, global when empty). File-based skills are loaded by `SkillManagerService` from `AgentSkills/System/*/SKILL.md` (bundled) and `AgentSkills/User/` (`AgentSkills:BasePath` overrides the location)
+- **Project context**: linked through `ChatSession.ProjectId`. `Project.RootPath` becomes the CLI working directory, `Project.SystemPrompt` and `Agents` are injected into the system prompt, and `Preferred*` override provider/model
+- **Conversation history budget**: `TriggerChars`/`HistoryLimit`/`PerMessageChars`/`RecentMessages`/`HistoryBudgetChars` in `AiSettings:ContextCompaction` can be overridden per provider with `Providers:{provider}:*` (smaller for lmstudio/llamacpp). Compaction summaries use a handoff-note format (Goal / Constraints (verbatim) / Decisions / Tried / Current state / Open items), `ConversationCompactionService`
+- **Authentication**: cookie auth + BCrypt, Passkey (FIDO2; set `Fido2:ServerDomain`/`Origins` to the production domain in `appsettings.Local.json`). Form POSTs use `.DisableAntiforgery()`
+- **CSRF**: `Middleware/OriginCsrfMiddleware.cs` checks Origin (or Referer if absent) against Host for cookie-bearing POST/PUT/PATCH/DELETE (403 on mismatch). Non-browser clients without either header pass. `Security:Csrf:Mode` = Enforce/LogOnly/Off, `Security:Csrf:AllowedOrigins`
+- **Path safety**: file operations go through `SafePathResolver` and are limited to `FileManager:AllowedRoots`
+- **HTML rendering**: fragments are built inside endpoints, with content `HtmlEncode`d
 
 ## AI Provider
 
-- **CLI 型**（`Services/Infrastructure/Adapters/*ProviderAdapter.cs`、`IProviderAdapter`）: `antigravity`（agy）/ `claude`・`claudecode` / `codex` / `copilot` / `opencode` / `dsh`（DeepSeek Harness、`dsh --profile headless --json`）。出力解析は `Services/Infrastructure/Parsing/`。未知プロバイダーは `DefaultProvider` のアダプターへ、`GenericFallback` は最後。引数列は `ProviderAdapterGoldenTests` でバイト一致を固定（変更時はテストも意図的に更新）
-- **HTTP 型**（`OpenAiCompatibleProvider.cs`、CLI サブプロセスを起動しない）: `deepseek`（DeepSeek API 直結、SSE）/ `lmstudio` / `llamacpp`（ローカルモデル、`/v1/chat/completions`）。HttpClient は `ServiceExtensions` で登録
-- DeepSeek の使い方は3通り: `dsh` CLI、`deepseek` API、OpenCode の無料モデル（`OpenCodeDefaultModel: opencode/deepseek-v4.1-flash-free`）
-- 既定: `DefaultProvider: antigravity`、`FallbackProvider: claude`（設定が無い場合の兜底は `?? "opencode"`）。CLI は PATH 上か `CliPaths:*`（`appsettings.Local.json`）で指定
-- **antigravity モデル自動フォールバック**: `AntigravityModelRegistry` が `antigravity models` でモデル一覧を取得（30分キャッシュ、`GET /api/models` 経由でフロントのドロップダウンにも供給）。`RESOURCE_EXHAUSTED`/429、拒否されたモデル ID、exit 0 の空応答を検知するとそのモデルを `Resets in …` まで除外し、`AntigravityFallbackModels` → ライブ一覧の順で再試行（ストリームは出力前の失敗のみ）
+- **CLI type** (`Services/Infrastructure/Adapters/*ProviderAdapter.cs`, `IProviderAdapter`): `antigravity` (agy) / `claude`, `claudecode` / `codex` / `copilot` / `opencode` / `dsh` (DeepSeek Harness, `dsh --profile headless --json`). Output parsing is in `Services/Infrastructure/Parsing/`. Unknown providers use the `DefaultProvider` adapter; `GenericFallback` is last. Argument lists are pinned byte-for-byte by `ProviderAdapterGoldenTests` (update the tests deliberately when changing them)
+- **HTTP type** (`OpenAiCompatibleProvider.cs`, no CLI subprocess): `deepseek` (direct DeepSeek API, SSE) / `lmstudio` / `llamacpp` (local models, `/v1/chat/completions`). HttpClients are registered in `ServiceExtensions`
+- DeepSeek can be used three ways: the `dsh` CLI, the `deepseek` API, and OpenCode's free model (`OpenCodeDefaultModel: opencode/deepseek-v4.1-flash-free`)
+- Defaults: `DefaultProvider: antigravity`, `FallbackProvider: claude` (hard fallback when unconfigured: `?? "opencode"`). CLIs are found on PATH or via `CliPaths:*` (`appsettings.Local.json`)
+- **antigravity model auto-fallback**: `AntigravityModelRegistry` gets the model list from `antigravity models` (cached 30 minutes, also feeds the front-end dropdown via `GET /api/models`). On `RESOURCE_EXHAUSTED`/429, a rejected model ID, or an empty reply with exit 0, that model is excluded until `Resets in …` and the request is retried with `AntigravityFallbackModels` → the live list (for streams, only failures before any output)
 
-## CLI プロセス管理（CliExecutorService）
+## CLI process management (CliExecutorService)
 
-- 全プロバイダーはシングルショット（リクエストごとに新プロセス）。stdin 型 CLI は空の `-p ""` で起動しプロンプトを stdin に書いて EOF で処理開始。これらは EOF まで処理しないため 1 プロセスで複数リクエストは不可
-- **予熱プール** (`_warmPool`, `SupportsPreWarm`): stdin でプロンプトもシステムプロンプトも渡せる CLI のみ。`opencode`/`dsh`/`copilot`/`antigravity`/`claude`/`claudecode` は起動時に引数が必要なため対象外（実質 codex 等のみ）。キーは `{provider}_{workingDir}_{outputFormat}`、死んだ予熱プロセスは冷起動にフォールバック
-- **同時実行枠**: `CliSettings:MaxConcurrentProcesses`（コード既定4、`appsettings.json` は6）を共有、バックグラウンド処理は `MaxConcurrentBackgroundProcesses`（既定2、設定4）で上限。新しいバックグラウンド CLI 呼び出しは `using var backgroundWorkload = CliWorkload.Background();`（AsyncLocal）で囲む
-- **停止・再起動** (`ShutdownCoordinator`, `DeferredRestartService`): チャット回答（stream / background）は `BeginReply` で登録。`ApplicationStopping` で実行中 CLI を kill し、`Restart:DrainSeconds`（既定20）まで保存を待つ。停止中に終わった回答は部分テキスト＋`InterruptedNotice` で保存し Web Push「AI 回复被中断」。停止中は `ResilientCliExecutor` が降格せず、モデル失敗も記録しない。systemd は drop-in で `KillMode=mixed`（子 CLI に直接 SIGTERM を送らせない）。遅延再起動は `Restart:PollSeconds`（3）/`MaxDeferMinutes`（30、超過で強制）
-- **自動続行** (`ProgressOnlyReplyDetector`): CLI が正常終了しても応答が短い進捗報告だけ（「正在运行，稍等」「接下来我会…」等、`AiSettings:AutoContinue:MaxChars` 既定200、疑問文・コード・エラーは除外）なら、`AiService` が一度だけ「继续，并给出结果」で再実行して連結。`AiSettings:AutoContinue:Enabled=false` で無効
-- **無出力ウォッチドッグ**: `AiSettings:FirstOutputTimeoutSeconds:{provider}`（ホットリロード可）を設定したプロバイダーは、その時間 stdout/stderr が無ければ kill して失敗扱い（`ResilientCliExecutor` が降格）。現在は `opencode: 180` のみ。JSON モードの CLI は完了まで正常に無出力なので有効にしないこと
-- opencode は npm 版（1.x）が無料枠切れ時に無出力でハングすることがある。curl 版（`~/.opencode/bin`、2.x）を PATH 先頭に置くのを推奨
+- Every provider is single-shot (a new process per request). Stdin-type CLIs start with an empty `-p ""`, get the prompt on stdin and start processing at EOF. Because they wait for EOF, one process cannot serve multiple requests
+- **Warm pool** (`_warmPool`, `SupportsPreWarm`): only CLIs that accept both prompt and system prompt on stdin. `opencode`/`dsh`/`copilot`/`antigravity`/`claude`/`claudecode` need arguments at launch and are excluded (in practice only codex etc.). Key is `{provider}_{workingDir}_{outputFormat}`; a dead warm process falls back to a cold start
+- **Concurrency slots**: shared `CliSettings:MaxConcurrentProcesses` (code default 4, 6 in `appsettings.json`); background work is capped by `MaxConcurrentBackgroundProcesses` (default 2, configured 4). Wrap new background CLI calls in `using var backgroundWorkload = CliWorkload.Background();` (AsyncLocal)
+- **Stop and restart** (`ShutdownCoordinator`, `DeferredRestartService`): chat replies (stream / background) register with `BeginReply`. On `ApplicationStopping` running CLIs are killed and saving is awaited for up to `Restart:DrainSeconds` (default 20). Replies that end during shutdown are saved as partial text + `InterruptedNotice` and an "AI reply interrupted" Web Push is sent. During shutdown `ResilientCliExecutor` does not downgrade and does not record model failures. systemd uses `KillMode=mixed` via drop-in (so it does not SIGTERM child CLIs directly). Deferred restart: `Restart:PollSeconds` (3) / `MaxDeferMinutes` (30, forced after that)
+- **Auto-continue** (`ProgressOnlyReplyDetector`): if a CLI exits normally but the reply is only a short progress note (e.g. "running, please wait" or "next I will…" in Chinese, Japanese or English; `AiSettings:AutoContinue:MaxChars` default 200; questions, code and errors are excluded), `AiService` re-runs once with `ProgressOnlyReplyDetector.ContinuePrompt` and concatenates the result. Disable with `AiSettings:AutoContinue:Enabled=false`
+- **No-output watchdog**: for providers with `AiSettings:FirstOutputTimeoutSeconds:{provider}` (hot-reloadable), the process is killed and counted as a failure if there is no stdout/stderr for that long (`ResilientCliExecutor` downgrades). Currently only `opencode: 180`. Do not enable it for JSON-mode CLIs, which legitimately print nothing until done
+- The npm build of opencode (1.x) can hang without output when the free quota runs out. Putting the curl build (`~/.opencode/bin`, 2.x) first on PATH is recommended

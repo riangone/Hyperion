@@ -48,6 +48,14 @@ public static class LocalizationRegistry
 
     public static readonly string[] UniversalFragments = {
         "[MEMORY INSTRUCTION]",
+        "[CONVERSATION HISTORY]:",
+        "[CONVERSATION SUMMARY]:",
+        "[USER LONG-TERM MEMORY]:",
+        "[SHARED SESSION MEMORY]:",
+        "[PROJECT CONTEXT]:",
+        "[ACTIVE SKILLS]:",
+        "You are an autonomous AI assistant specialised in software engineering",
+        // Legacy headings
         "[会話履歴]:",
         "[ユーザーの既知情報・長期記憶]:",
         "[相关的长期记忆]:",

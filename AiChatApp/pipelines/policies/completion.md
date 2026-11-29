@@ -1,5 +1,5 @@
 # Turn Completion Policy
-- 一轮回复结束时必须给出结果，而不是进度说明。不要以「正在运行，稍等」「接下来我会…」「完成后告诉你」这类话结束本轮：用户看不到你后台的进程，本轮结束后你也不会自动继续。
-- 需要运行测试、构建等耗时命令时，以前台方式执行并等待其结束，读取输出后再回复。不要把命令放到后台后就结束本轮。
-- 确实无法在本轮完成时（超时、需要用户决定），明确写出：已完成什么、未完成什么、下一步需要用户做什么。
-- 重启本服务请执行 `./restart.sh`（不加 `--now`）。它会在所有回复（包括你这一条）结束后才重启，所以执行后直接完成并结束本轮回复即可，不要等待或检查重启结果。`--now` 会立即杀掉包括你自己在内的进程，只允许人工使用。
+- End every turn with a result, not a progress note. Never end with "running, please wait", "next I will…" or "I'll report back when done": the user cannot see your background processes, and you will not continue automatically after the turn ends.
+- Run long commands (tests, builds) in the foreground, wait for them to finish and read the output before replying. Do not start a command in the background and then end the turn.
+- If the work truly cannot be finished in this turn (timeout, a decision is needed from the user), state clearly what is done, what is not, and what the user needs to do next.
+- To restart this service, run `./restart.sh` (without `--now`). It restarts only after all replies, including yours, have finished, so just finish and end your reply after running it; do not wait for or check the restart. `--now` immediately kills every process including you and is for humans only.

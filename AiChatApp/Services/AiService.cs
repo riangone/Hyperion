@@ -262,12 +262,15 @@ public class AiService
         return result.Output;
     }
 
+    public const string DefaultTitleSystemPrompt =
+        "You name chat sessions. Reply with only a concise, fitting title, written in the same language as the conversation.";
+
     public async Task<string> GenerateTitleAsync(string userPrompt, string aiResponse, string? provider = null)
     {
         var targetProvider = provider ?? DefaultProvider;
-        string prompt = $"以下のやり取りに基づいて、チャットセッションの短いタイトルを生成してください。タイトルは5語以内、または15文字程度で、装飾なしのプレーンテキストのみを返してください。\n\nユーザー: {userPrompt}\nAI: {(aiResponse.Length > 200 ? aiResponse[..200] + "..." : aiResponse)}";
+        string prompt = $"Write a short title for this chat session based on the exchange below. Use the same language as the conversation. At most 5 words (about 15 characters for Chinese/Japanese/Korean). Return plain text only: no quotes, no markdown, no explanation.\n\nUser: {userPrompt}\nAssistant: {(aiResponse.Length > 200 ? aiResponse[..200] + "..." : aiResponse)}";
         using var backgroundWorkload = CliWorkload.Background();
-        var result = await _cliExecutor.ExecuteAsync(prompt, targetProvider, systemPrompt: _promptService.GetSystemPromptTemplate("TitleGenerator", "あなたはチャットタイトルの命名者です。簡潔で適切なタイトルのみを返します。"), userPrompt: prompt, outputFormat: "text");
+        var result = await _cliExecutor.ExecuteAsync(prompt, targetProvider, systemPrompt: _promptService.GetSystemPromptTemplate("TitleGenerator", DefaultTitleSystemPrompt), userPrompt: prompt, outputFormat: "text");
         var title = result.Output.Trim().Trim('"', '\'').Replace("\n", " ");
         // Strip any JSON wrapping the AI might have returned despite instructions
         if (title.StartsWith("{") && title.EndsWith("}"))

@@ -1,5 +1,5 @@
 ---
-title: "不用 SSH，从网页和手机调用 VPS 上的多个 AI CLI：AI Chat 的设计与实现"
+title: "免 SSH，随手切换 VPS 上的 AI CLI：AI Chat"
 emoji: "🛰️"
 type: "tech"
 topics: ["dotnet", "ai", "cli", "pwa", "vps"]
@@ -7,37 +7,42 @@ published: false
 ---
 
 :::message
-日本語版：`zenn-ai-chat-architecture.ja.md`／中日韩英四语切换版：https://ai.0101.click/architecture.html
+日文版：`zenn-ai-chat-architecture.ja.md`／四语（日・中・韩・英）切换版：https://ai.0101.click/architecture.html
 源代码：https://github.com/riangone/ai-chat
 :::
 
-## 前言：为什么用"VPS 上的多个 CLI"而不是 API
+## 前言：为什么不用 API，而是用“VPS 上的多个 CLI”
 
-VPS 上会慢慢装上好几个 AI CLI：Antigravity（agy）、Claude Code、Codex、OpenCode、DeepSeek Harness（dsh）等。但每次都要 SSH 登录、再挑一个 CLI 来用，很麻烦，用手机基本没法用。
+VPS 上的 AI CLI 会越装越多：Antigravity（agy）、Claude Code、Codex、GitHub Copilot、OpenCode、DeepSeek Harness（dsh）等等。可每次都要 SSH 登录、再挑一个 CLI 来用，很麻烦，用手机更是基本没法用。
 
-**AI Chat** 就是为了解决这个问题做的自托管 Web 聊天应用。出发点有四个：
+**AI Chat** 就是为解决这个问题做的自托管 Web 聊天应用。出发点有四个：
 
 | 动机 | 内容 |
 |---|---|
 | 不用 SSH | 在浏览器里直接调用 VPS 上的 CLI |
-| 切换多个 CLI | 不同任务擅长的模型不同；额度用尽时自动切换到其他 CLI |
-| 节省成本 | 不走按量计费的 API，而是用满已订阅的套餐和 CLI 的免费额度 |
-| 随处可用 | PWA，Web、手机、电脑同一个界面；长任务在服务器端跑完，结束后用 Web Push 通知 |
+| 切换多个 CLI | 不同任务擅长的模型不一样；额度用完时自动切到别的 CLI |
+| 控制成本 | 灵活使用已订阅的 CLI 额度、**OpenCode 的免费模型**和本地模型，按量付费的 API（如 DeepSeek API）只在需要时使用 |
+| 随处可用 | PWA，网页、手机、电脑用同一个界面；长任务在服务器端跑完，完成后用 Web Push 通知 |
 
-后端是 ASP.NET Core 10（Minimal API）+ EF Core + SQLite，前端是 HTMX + Tailwind CSS + DaisyUI。核心只是"以子进程启动 CLI 并转发标准输入输出"，所以**也很容易移植到 Node.js、Python、Go 等其他语言**。
+:::message
+**核心概念**：一个自托管的 AI 中枢，让你不用 SSH，就能在网页 / 手机 / 电脑上低成本地使用 VPS 上的多个 AI CLI、DeepSeek 和本地模型。它常驻在 VPS 上，既能当个人助手，也能作为让 AI 开发、运维自己站点和服务的平台。
+:::
+
+因为是个人使用，没有用微服务或消息队列，而是 ASP.NET Core 10（Minimal API）+ EF Core + SQLite、前端 HTMX + Tailwind CSS + DaisyUI 的单进程结构，前面由 Caddy 终结 HTTPS。整体只是“Web 网关 + 子进程执行 + SSE 推送 + SQLite”，结构简单，**也很容易移植到 Go、Node.js、Python、Rust 等其他语言**。
 
 ## 整体结构
 
 ```mermaid
 flowchart LR
   subgraph Client["客户端"]
-    P["手机 (PWA)"]
-    W["电脑浏览器"]
+    P["手机 (PWA)<br/>Passkey / Web Push"]
+    W["电脑浏览器<br/>多会话"]
+    M["邮件<br/>VPS 监控・备份"]
   end
   subgraph VPS["VPS"]
     C["Caddy (HTTPS)"]
     A["AI Chat<br/>ASP.NET Core 10"]
-    D[("SQLite<br/>会话·记忆·待办")]
+    D[("SQLite<br/>对话・记忆・待办")]
     subgraph CLI["CLI（子进程）"]
       AG["antigravity / agy"]
       CL["claude"]
@@ -56,117 +61,153 @@ flowchart LR
   A --> CLI
   A --> HTTP
   A -.->|Web Push| P
+  VPS -.->|监控・备份通知| M
 ```
 
-- 端点共 12 个模块（认证、聊天、记忆、技能、CLI、项目、待办、笔记、文件、通知、附件、输入历史）。
-- 回复通过 SSE 流式返回；也可以"后台执行"，关掉页面也会继续跑，完成后推送 Web Push。
+- 端点分为 12 个模块（认证、聊天、记忆、技能、CLI、项目、待办、笔记、文件、通知、附件、输入历史）。
+- 回复通过 SSE 流式输出。还有关掉页面也会继续运行的“后台执行”，完成后会收到 Web Push。
 
 ## 支持的提供商
 
 | 类型 | 提供商 | 说明 |
 |---|---|---|
-| CLI | `antigravity`（agy） | 默认。通过 `antigravity models` 自动获取模型列表 |
-| CLI | `claude` / `claudecode` | Claude Code |
-| CLI | `codex` | OpenAI Codex CLI |
-| CLI | `opencode` | **有免费模型**（默认 `opencode/deepseek-v4.1-flash-free`） |
+| CLI | `antigravity`（agy） | 默认。通过 `antigravity models` 自动获取模型列表，额度用完时换别的模型重试 |
+| CLI | `claude` / `claudecode` | Claude Code，使用订阅额度 |
+| CLI | `codex` | OpenAI Codex CLI，使用订阅额度 |
+| CLI | `opencode` | **有免费模型**（默认 `opencode/deepseek-v4.1-flash-free`，另有 GLM、MiMo 等） |
 | CLI | `dsh` | DeepSeek Harness，`dsh --profile headless --json` |
 | CLI | `copilot` | GitHub Copilot CLI |
-| HTTP | `deepseek` | 直连 DeepSeek API（SSE） |
-| HTTP | `lmstudio` / `llamacpp` | 本地模型（OpenAI 兼容 `/v1/chat/completions`） |
+| HTTP | `deepseek` | 直连 DeepSeek API（SSE），支持动态获取模型和思考模式 |
+| HTTP | `lmstudio` / `llamacpp` | 本地模型（OpenAI 兼容 `/v1/chat/completions`），完全本地、无额外费用 |
 
-DeepSeek 有三种用法：**dsh CLI、DeepSeek API、OpenCode 的免费模型**。
+DeepSeek 有三种用法：**dsh CLI（官方 Harness 的 headless 模式）、DeepSeek API（HTTP 直连、流式）、OpenCode 的免费模型**。前两种需要 API Key，OpenCode 用免费额度即可。
 
-各 CLI 的差异（参数、走 stdin 还是参数、JSON 输出格式）都封装在 `IProviderAdapter` 和 `ICliOutputParser` 里。参数列表由 `ProviderAdapterGoldenTests` 按字节固定，改动了没注意到的话测试会报出来。
+各 CLI 的差异（参数、走 stdin 还是参数、JSON 输出格式）都封装在 `IProviderAdapter` 和 `ICliOutputParser` 里。参数列表由 `ProviderAdapterGoldenTests` 按字节固定，意外的改动会被测试发现。
 
-## 核心设计 1：同一个聊天中途更换提供商
+## 核心设计 1：在同一个聊天中途切换提供商
 
-同一个聊天（任务）进行到一半，也可以随时换 CLI、API 或模型继续做。
+在一个聊天（任务）进行到一半时，也可以随意切换 CLI、API 和模型，接着干活。
 
-能做到这一点，是因为**会话历史存在应用自己的数据库里，而不是 CLI 自己的会话里**。每个 CLI 每次请求都作为新进程启动，提示词里每次都会注入从数据库拼出来的历史、长期记忆和项目设置。换成哪个 CLI，拿到的上下文都一样。
+能做到这一点，是因为**对话历史保存在应用自己的数据库里，而不是 CLI 的会话里**。每个请求都会启动一个新的 CLI 进程，提示词里每次都注入从数据库拼出来的历史、长期记忆和项目设置。换成哪个 CLI，拿到的都是同样的上下文。
 
 ```mermaid
 sequenceDiagram
   participant U as 用户
   participant A as AI Chat
   participant DB as SQLite
-  U->>A: 提出任务（antigravity）
+  U->>A: 提出请求（antigravity）
   A->>DB: 读取历史
-  A->>A: 启动 antigravity 生成回复
+  A->>A: 启动 antigravity 并回复
   A->>DB: 保存回复
-  U->>A: 继续任务（切换到 codex）
+  U->>A: 继续请求（切换到 codex）
   A->>DB: 读取同一份历史
   A->>A: 启动 codex 接着回复
 ```
 
-对话很长时，`ConversationCompactionService` 会把它压缩成"交接备忘"格式（Goal / Constraints / Decisions / Tried / Current state / Open items），换过去的模型也能知道之前的来龙去脉。
+长对话会由 `ConversationCompactionService` 压缩成“交接备忘”格式（Goal / Constraints / Decisions / Tried / Current state / Open items），切换后的模型也能知道之前的来龙去脉。
 
 ## 核心设计 2：自动降级
 
 ```mermaid
 flowchart LR
-  AG[antigravity] -->|失败·额度用尽| CL[claude] --> CX[codex] --> OC[opencode] --> DS[dsh]
+  AG[antigravity] -->|失败・额度用完| CL[claude] --> CX[codex] --> OC[opencode] --> DS[dsh]
 ```
 
-- `ResilientCliExecutor` 统计失败次数，超过 `FailureThreshold`（3 次）或检测到额度用尽时，让该提供商冷却一段时间（普通 300 秒，额度用尽 900 秒）。
-- 顺序由 `AiSettings:Resilience:FallbackChain` 决定（默认 `antigravity → claude → codex → opencode → dsh`）。发生降级时会在回复开头标明。
+- `ResilientCliExecutor` 统计失败次数，连续失败超过 `FailureThreshold`（3 次）或检测到额度用完的提供商会冷却一段时间（一般 300 秒，额度用完 900 秒）。
+- 顺序由 `AiSettings:Resilience:FallbackChain` 决定（默认 `antigravity → claude → codex → opencode → dsh`），降级会显示在回复开头。
 - Antigravity 检测到 429 / `RESOURCE_EXHAUSTED` 时，会**按模型**切换到别的模型。
-- 针对 opencode 这类可能一直没输出卡住的 CLI，有无输出看门狗（`FirstOutputTimeoutSeconds`，opencode 为 180 秒）。
+- 针对 opencode 这种可能一直不输出就卡住的 CLI，有无输出看门狗（`FirstOutputTimeoutSeconds`，opencode 为 180 秒）。
 
-降级和"核心设计 1"用的是同一套机制，所以接手的 CLI 同样能拿到之前的上下文。
+降级和“核心设计 1”是同一套机制，所以降级后的 CLI 也能直接接上之前的上下文。
 
 ## 核心设计 3：进程管理
 
-- 所有提供商都是单次调用（一次请求一个进程）。
-- 并发数由 `MaxConcurrentProcesses` 限制，后台任务另有单独的上限（`MaxConcurrentBackgroundProcesses`）。
-- 非管理员的请求一律带上 `ExecutionProfile.ReadOnly`。权限隔离靠的是这个执行配置，而不是正则检查。
+- 所有提供商都是单次执行（一个请求一个进程）。stdin 型 CLI 把提示词写进 stdin，收到 EOF 后开始执行。
+- 启动时就需要参数（系统提示词或模型）的 Antigravity / Claude / OpenCode / dsh / Copilot 每次现启动。只有能从 stdin 同时接收提示词和系统提示词的 Codex 等，才会用预热池提前启动下一个请求要用的进程。
+- 并发由 `MaxConcurrentProcesses`（配置值 6）限制，后台任务另有单独的额度（`MaxConcurrentBackgroundProcesses`，配置值 4）。
+- 权限用执行配置区分：管理者一定带 `ExecutionProfile.Workspace`（可写），其他人一定带 `ExecutionProfile.ReadOnly`，不靠正则表达式检查。
 
 ## 核心设计 4：记忆与助手功能
 
-- **长期记忆**：`memory/user_{id}/*.md` 是正本，数据库里的 `LongTermMemories` 是检索用的镜像。用 SQLite FTS5（trigram），可选再加向量检索（本地 embedding 服务），用 RRF 融合排序；也能理解"上周""2026-10"这类时间表达。
-- **自动整合**：回复后提取值得记住的事实，与相似的已有记忆合并（累加佐证次数 `EvidenceCount`）。
-- **助手操作**：从回复中的 `<tool_call>` 执行创建待办、保存笔记、保存记忆。带截止时间的待办由 `ReminderService` 用 Web Push 提醒。
+- **长期记忆**：`memory/user_{id}/*.md` 是正本，数据库里的 `LongTermMemories` 是用于搜索的镜像。在 SQLite FTS5（trigram）的基础上，可选加入向量检索（本地 embedding 服务器），用 RRF 融合排序。也能理解“上周”“2026-10”这类时间表达。
+- **自动整合**：每次回复后提取值得记住的事实，与相似的已有记忆合并（累加佐证次数 `EvidenceCount`）。
+- **助手操作**：根据回复里的 `<tool_call>` 创建待办、保存笔记、保存记忆。有截止时间的待办由 `ReminderService` 用 Web Push 提醒。
 
-## 部署到 VPS 之后能做什么
+## 核心设计 5：回复不半途中断
 
-### 专属个人助手
+让 CLI 跑长任务时，会出现“AI 自己执行重启，连同回复一起消失”“CLI 只汇报了一句进度就结束”之类的中断。为此做了四层防护：
 
-长期记忆、待办、笔记、提醒、Web Push 都有了，可以自建一个类似 OpenAI dots、Meta Muse 那样"记得你、随时能叫出来"的助手。数据全部留在自己的 VPS 上。
+| 对策 | 机制 |
+|---|---|
+| 延迟重启 | `./restart.sh` 构建后只放一个 `.restart-requested` 标记。`DeferredRestartService` 等到没有进行中的回复后自行退出，由 systemd 重新拉起（每 3 秒检查一次，最长等 30 分钟后强制重启）。AI 自己执行也不会切断自己的回复 |
+| 明确标注中断 | 停机时 `ShutdownCoordinator` 终止正在运行的 CLI，把已生成的部分加上“回复被中断”的提示保存，并发送 Web Push（保存最多等 20 秒）。停机造成的失败既不计入降级，也不记为模型故障 |
+| 完成规则 | 在系统提示词中注入 `completion.md`，要求“不以进度说明结尾”“执行 restart.sh 后不等待、直接结束” |
+| 自动续问 | 如果仍然只回了一句“正在运行，请稍等”这类简短进度说明（默认 200 字以内）就结束，`ProgressOnlyReplyDetector` 会识别出来，自动续问一次并把结果接上 |
 
-### 让 AI 负责开发、部署、上线和维护
+## 其他主要功能
 
-以管理员身份使用时，CLI 可以在 VPS 的项目目录里写代码、构建、测试，一直做到用 systemd 和 Caddy 部署上线。
+| 类别 | 内容 |
+|---|---|
+| 多会话・后台执行 | 每个会话可单独选择 CLI / 模型；关掉页面后服务器端也会执行到底，完成后用 Web Push 通知 |
+| 工作区集成 | 按项目设置工作目录、系统提示词和首选提供商；只能访问允许目录的 Web 文件管理器；附件 |
+| 对话压缩 | 长对话压缩成交接备忘格式，控制在各提供商的上下文预算之内 |
+
+## 部署在 VPS 上能做什么
+
+### 自己专属的个人助手
+
+长期记忆、待办、笔记、提醒和 Web Push 都有，可以自建一个像 OpenAI 的 dots、Meta 的 Muse 那样“记得你、随时能叫出来”的助手。所有数据都留在自己的 VPS 上。
+
+### 让 AI 开发、部署、上线和维护
+
+以管理者身份使用时，CLI 可以在 VPS 上的项目目录里写代码、构建、测试，一直做到用 systemd 和 Caddy 发布上线。
 
 ```mermaid
 flowchart LR
-  M["从手机下指令"] --> A["AI Chat"] --> C["CLI 写代码<br/>构建·测试"]
-  C --> S["systemd + Caddy 上线"]
+  M["用手机下指令"] --> A["AI Chat"] --> C["CLI 写代码<br/>构建・测试"]
+  C --> S["用 systemd + Caddy 发布"]
   S --> O["监控"]
   O -->|异常| E["邮件通知"]
-  E -->|让 AI 修复| M
+  E -->|请求修复| M
 ```
 
-这台 VPS 上包括本站（0101.click）在内的多个 Web 应用和服务，都是按这个流程开发、部署和维护的。
+这台 VPS 上，包括本站（0101.click）在内的多个 Web 应用和服务，都是按这个流程开发、部署和维护的。
 
 ## 通知
 
-- 应用内：**Web Push**（回复完成、待办提醒）。VAPID 密钥放在 `appsettings.Local.json`。
+- 应用内：**Web Push**（回复完成、提醒）。VAPID 密钥放在 `appsettings.Local.json`。
 - VPS 运维侧：监控和备份的**邮件通知**。
-- 目前还没有对接 Slack / LINE / Telegram 等 SNS。
+- 目前没有 Slack / LINE / Telegram 等 SNS 集成。
 
 ## 安全
 
-- Cookie 认证 + BCrypt，Passkey（FIDO2）。
+- Cookie 认证 + BCrypt，Passkey（WebAuthn / FIDO2）。
 - 校验 Origin / Referer 的 CSRF 中间件。
 - 文件操作经 `SafePathResolver` 限制在 `FileManager:AllowedRoots` 之内。
-- 非管理员使用只读执行配置。
+- 非管理者使用只读执行配置。
+- 生产库、VAPID 密钥和本机路径都放在仓库外（systemd 环境变量和 `appsettings.Local.json`），作为开源项目公开也不会混入机密信息。
 
-## 不足
+## 优势
 
-- CLI 的输出格式一变，解析器就要跟着改。
-- 订阅的使用条款和 CLI 的免费额度可能会变。
-- 通知渠道只有 Web Push 和邮件。
-- 前提是一台 VPS + SQLite，不适合多人使用。
+- **成本效率**：横跨订阅的 CLI 额度、OpenCode 免费模型和本地模型，按量付费只用必要的部分。
+- **不用 SSH，手机上就能搞定**：打开浏览器就能操作 VPS 上的 CLI，结果通过通知收到。
+- **避免厂商锁定**：不依赖单一模型，可以按用途分工，故障或额度用完时自动降级。
+- **直连 VPS 环境**：CLI 能直接操作 VPS 上的仓库和工具，不只是聊天，还能成为开发、部署、运维的手脚。
+- **数据自主、运维轻量**：对话、记忆、向量都在自己的 SQLite 里，小 VPS 也能跑。
+- **与语言无关的设计**：结构简单，容易移植到 .NET 以外的语言。
+
+## 劣势与权衡
+
+- **首次响应延迟**：每个请求都要启动进程，起步往往比直连 HTTP API 慢几秒。
+- **上游 CLI 规格变动**：CLI 更新后参数或输出格式变了，就要改 Adapter / Parser。
+- **使用条款与速率限制**：依赖面向个人的 CLI 额度，不适合多人多租户的商业运营；订阅条款和免费额度也可能变化。
+- **安全边界要自己负责**：既然在 VPS 上执行 CLI，认证、HTTPS、允许目录、ExecutionProfile 的配置错误影响都很大。
+- **通知渠道少**：只有 Web Push 和邮件。
+- **以单节点为前提**：一台 VPS + SQLite，不适合水平扩展或多人同时使用。
+- **元数据有限**：有时拿不到像 API 那样精确的 token 数或结构化输出。
 
 ## 总结
 
-AI Chat 是一个很薄的中转层，目的是"不用 SSH、在任何设备上、低成本地使用 VPS 上的 CLI"。上下文由应用保存，所以同一个任务中途可以随意换 CLI，额度用尽时的自动降级也顺理成章。部署到 VPS 上之后，它既可以当个人助手，也可以作为让 AI 开发和运维站点、服务的平台。
+AI Chat 是一个“不用 SSH、在任何终端上、低成本地使用 VPS 上 CLI”的轻量中转层。上下文保存在应用这一侧，所以同一个任务中途也能随意换 CLI，额度用完时的自动降级也就顺理成章。部署在 VPS 上，它既能当个人助手，也能作为让 AI 开发、运维站点和服务的平台。
+
+适合的人：**有 VPS、有多个 AI CLI（Antigravity / Claude Code / Codex / Copilot / OpenCode / DeepSeek）或本地模型，想压低 API 费用、从手机和电脑上使用的开发者**。如果需要毫秒级的低延迟，或大规模商业多租户运营，选择基于官方 API 的架构更合适。

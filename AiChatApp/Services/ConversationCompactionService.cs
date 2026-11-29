@@ -127,7 +127,7 @@ public class ConversationCompactionService
 
         var sb = new StringBuilder();
         if (state != null)
-            sb.Append("[会話の要約（古い発言を圧縮）]:\n").Append(state.Summary.Trim()).Append("\n\n");
+            sb.Append("[CONVERSATION SUMMARY]: (older turns, compacted)\n").Append(state.Summary.Trim()).Append("\n\n");
         if (list.Count > 0)
         {
             var lines = list.Select(m => (m.IsAi ? "Assistant: " : "User: ") + Clip(ToPlain(m.Content), perMessageChars)).ToList();
@@ -140,7 +140,7 @@ public class ConversationCompactionService
                 while (total > budgetChars && lines.Count - skip > 2) total -= lines[skip++].Length + 1;
                 if (skip > 0) lines = lines.Skip(skip).ToList();
             }
-            sb.Append("[会話履歴]:\n");
+            sb.Append(AiPromptService.HistoryHeading);
             foreach (var l in lines) sb.Append(l).Append('\n');
         }
         return (sb.ToString(), latestUserId);
