@@ -1,6 +1,8 @@
-# AI Chat
+# Hyperion
 
-A self-hosted Web & PWA interface for orchestrating multiple AI CLI tools (`claude`, `codex`, `gemini`, `copilot`, `opencode`, `dsh`, etc.) and local LLMs on your VPS — no SSH required. Use your existing CLI subscriptions from desktop or mobile browsers to save API costs.
+> One Hub. Every AI CLI. Always On.
+
+A self-hosted Web & PWA interface for orchestrating multiple AI CLI tools (`antigravity`, `claude`, `codex`, `copilot`, `opencode`, `dsh`, etc.) and local LLMs on your VPS — no SSH required. Use your existing CLI subscriptions from desktop or mobile browsers to save API costs.
 
 ## Features
 
@@ -14,7 +16,7 @@ A self-hosted Web & PWA interface for orchestrating multiple AI CLI tools (`clau
 
 ### Prerequisites
 - .NET 10 SDK
-- At least one AI CLI installed and authenticated in `PATH` (e.g., `claude`, `codex`, `gemini`, etc.)
+- At least one AI CLI installed and authenticated in `PATH` (e.g., `antigravity`, `claude`, `codex`, `opencode`, etc.)
 
 ### 1. Configure
 Edit `AiChatApp/appsettings.json` (or create `appsettings.Production.json` / set environment variables):

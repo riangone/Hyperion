@@ -8,7 +8,7 @@ published: false
 
 :::message
 日本語版：`zenn-ai-chat-architecture.ja.md` ／ 四语版：https://ai.0101.click/architecture.html
-源码仓库：https://github.com/riangone/ai-chat
+源码仓库：https://github.com/riangone/Hyperion
 :::
 
 
