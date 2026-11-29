@@ -415,16 +415,16 @@
         <div class="meta-tags"><span class="tag">#ASPNETCore</span><span class="tag">#SQLite</span><span class="tag">#AntigravityCLI</span><span class="tag">#ClaudeCode</span><span class="tag">#OpenCode</span><span class="tag">#DeepSeek</span><span class="tag">#SelfHosted</span><span class="tag">#PWA</span></div>
         <div class="repo-bar"><span>📦 OSSリポジトリ（公開版）</span><a href="https://github.com/riangone/ai-chat" target="_blank" rel="noopener noreferrer">https://github.com/riangone/ai-chat ↗</a></div>
         <nav class="toc"><div class="toc-title">目次</div><ul>
-            <li><a href="#ja-s2">2. 全体アーキテクチャと設計思想</a></li>
-            <li><a href="#ja-s3">3. 対応プロバイダーと接続方式</a></li>
-            <li><a href="#ja-s4">4. コア設計</a></li>
-            <li><a href="#ja-s5">5. そのほかの主要機能</a></li>
-            <li><a href="#ja-s6">6. VPS に置くと何ができるか</a></li>
-            <li><a href="#ja-s7">7. 通知</a></li>
-            <li><a href="#ja-s8">8. セキュリティ</a></li>
-            <li><a href="#ja-s9">9. 強み</a></li>
-            <li><a href="#ja-s10">10. 弱み・トレードオフ</a></li>
-            <li><a href="#ja-s11">11. まとめ</a></li>
+            <li><a href="#ja-s2">1. 全体アーキテクチャと設計思想</a></li>
+            <li><a href="#ja-s3">2. 対応プロバイダーと接続方式</a></li>
+            <li><a href="#ja-s4">3. コア設計</a></li>
+            <li><a href="#ja-s5">4. そのほかの主要機能</a></li>
+            <li><a href="#ja-s6">5. VPS に置くと何ができるか</a></li>
+            <li><a href="#ja-s7">6. 通知</a></li>
+            <li><a href="#ja-s8">7. セキュリティ</a></li>
+            <li><a href="#ja-s9">8. 強み</a></li>
+            <li><a href="#ja-s10">9. 弱み・トレードオフ</a></li>
+            <li><a href="#ja-s11">10. まとめ</a></li>
         </ul></nav>
 
         <div class="callout"><div class="callout-title">コアコンセプト（設計理念）</div><strong>「VPS を個人の全ライフサイクル自律型 AI 開発・運用ハブ（個人版 OpenAI dots / Meta Muse）とし、Web・モバイルから最小コストで複数の AI CLI・モデルを束ねて操る」</strong><br/>本プロジェクトの設計思想は、次の 4 つの柱（コア理念）に集約されます。</div>
@@ -435,7 +435,7 @@
           <div class="card"><h4>4. 軽量・データ主権</h4><p>ASP.NET Core 10 + SQLite + Caddy の単一プロセス。他言語へも移植しやすく、本番 DB は完全隔離。</p></div>
         </div>
 
-        <h2 id="ja-s2">2. 全体アーキテクチャと設計思想</h2>
+        <h2 id="ja-s2">1. 全体アーキテクチャと設計思想</h2>
         <p>個人運用が前提のため、マイクロサービスやメッセージキューは使わず、<strong>ASP.NET Core 10 Minimal API + EF Core / SQLite + HTMX / Tailwind / DaisyUI</strong> の単一プロセス構成にしています。前段は Caddy が HTTPS を終端します。.NET で実装していますが、構造は「Web ゲートウェイ＋子プロセス実行＋SSE 配信＋SQLite」と単純なので、<strong>Go / Node.js / Python / Rust など他の言語にも移植できます</strong>。</p>
         <p>エンドポイントは 12 モジュール（認証・チャット・記憶・スキル・CLI・プロジェクト・ToDo・メモ・ファイル・通知・添付・入力履歴）に分かれ、応答は SSE でストリーミングします。画面を閉じても続く「バックグラウンド実行」もあり、完了すると Web Push が届きます。</p>
         <div class="diagram-box">
@@ -499,7 +499,7 @@
           </svg>
           <div class="diagram-caption">図1: クライアント ⇄ VPS ⇄ 複数 AI CLI / DeepSeek / ローカルモデルの全体構成</div>
         </div>
-        <h2 id="ja-s3">3. 対応プロバイダーと接続方式</h2>
+        <h2 id="ja-s3">2. 対応プロバイダーと接続方式</h2>
         <p>CLI はサブプロセスとして、OpenAI 互換の HTTP API は直接呼び出します。チャットごと・セッションごとにプロバイダーとモデルを切り替えられます。</p>
         <div class="provider-group">
           <div class="provider-group-title">CLI（サブスク枠・無料枠）</div>
@@ -522,7 +522,7 @@
         <div class="callout"><div class="callout-title">DeepSeek</div>DeepSeek は <strong>dsh CLI（公式 Harness の headless モード）・DeepSeek API（HTTP 直結・ストリーミング）・OpenCode の無料モデル</strong> の 3 通りで使えます。前の 2 つは API キーが必要で、OpenCode は無料枠で動きます。</div>
         <p>CLI ごとの違い（引数、stdin か引数か、JSON 出力の形式）は <code>IProviderAdapter</code> と <code>ICliOutputParser</code> に閉じ込めています。引数列は <code>ProviderAdapterGoldenTests</code> でバイト単位に固定しているので、意図しない変更はテストで気付けます。</p>
 
-        <h2 id="ja-s4">4. コア設計</h2>
+        <h2 id="ja-s4">3. コア設計</h2>
         <h3>4.1 同じチャットの途中でプロバイダーを乗り換える</h3>
         <p>1 つのチャット（タスク）の途中でも、CLI・API・モデルを自由に切り替えて作業を続けられます。</p>
         <p>これができるのは、<strong>会話履歴を CLI 側のセッションではなくアプリの DB に持っている</strong>からです。各 CLI はリクエストごとに新しいプロセスとして起動し、プロンプトには DB から組み立てた履歴・長期記憶・プロジェクト設定を毎回注入します。どの CLI に替えても同じ文脈を受け取れます。</p>
@@ -596,14 +596,14 @@
           <div class="card"><h4>自動続行</h4><p>それでも「実行中です、お待ちください」のような短い途中報告（既定 200 文字以内）だけで終わった場合、<code>ProgressOnlyReplyDetector</code> が検知して 1 回だけ続きを依頼し、結果をつなげます</p></div>
         </div>
 
-        <h2 id="ja-s5">5. そのほかの主要機能</h2>
+        <h2 id="ja-s5">4. そのほかの主要機能</h2>
         <div class="grid-2">
           <div class="card"><h4>マルチセッション・バックグラウンド実行</h4><p>セッションごとに CLI / モデルを選べ、画面を閉じてもサーバー側で最後まで実行。完了は Web Push で通知</p></div>
           <div class="card"><h4>ワークスペース連携</h4><p>プロジェクト単位の作業ディレクトリとシステムプロンプト・優先プロバイダー設定、許可ルート内に限定した Web ファイルマネージャー、添付ファイル</p></div>
           <div class="card"><h4>会話の圧縮</h4><p>長い会話は引き継ぎメモ形式に要約し、プロバイダーごとの文脈予算に収める</p></div>
         </div>
 
-        <h2 id="ja-s6">6. VPS に置くと何ができるか</h2>
+        <h2 id="ja-s6">5. VPS に置くと何ができるか</h2>
         <div class="grid-2">
           <div class="card"><h4>🧑‍💼 自分専用の個人アシスタント</h4><p>長期記憶・ToDo・メモ・リマインダー・Web Push がそろっているので、OpenAI の dots や Meta の Muse のような「自分を覚えていて、いつでも呼び出せるアシスタント」を自前で持てます。データはすべて自分の VPS に残ります。</p></div>
           <div class="card"><h4>🚀 AI に開発・デプロイ・公開・保守を任せる</h4><p>管理者として使えば、CLI は VPS 上のプロジェクトディレクトリでコードを書き、ビルド・テストし、systemd と Caddy で公開するところまで実行できます。</p></div>
@@ -625,14 +625,14 @@
         </div>
         <p>この VPS では、本サイト（0101.click）を含む複数の Web アプリ・サービスがこの流れで開発・デプロイ・保守されています。</p>
 
-        <h2 id="ja-s7">7. 通知</h2>
+        <h2 id="ja-s7">6. 通知</h2>
         <ul>
           <li>アプリ内：<strong>Web Push</strong>（応答完了・リマインダー）。VAPID 鍵は <code>appsettings.Local.json</code> に置きます。</li>
           <li>VPS 運用側：監視とバックアップの<strong>メール通知</strong>。</li>
           <li>Slack / LINE / Telegram などの SNS 連携は、現時点ではありません。</li>
         </ul>
 
-        <h2 id="ja-s8">8. セキュリティ</h2>
+        <h2 id="ja-s8">7. セキュリティ</h2>
         <ul>
           <li>Cookie 認証 + BCrypt、Passkey（WebAuthn / FIDO2）。</li>
           <li>Origin / Referer を照合する CSRF ミドルウェア。</li>
@@ -641,7 +641,7 @@
           <li>本番 DB・VAPID 鍵・ローカルパスはリポジトリの外（systemd の環境変数と <code>appsettings.Local.json</code>）に置くので、OSS として公開しても秘密情報が混ざりません。</li>
         </ul>
 
-        <h2 id="ja-s9">9. 強み</h2>
+        <h2 id="ja-s9">8. 強み</h2>
         <div class="pros-box"><h3>✅ CLI ベース × セルフホスト構成の利点</h3>
           <ul>
           <li><strong>コスト効率：</strong>サブスクの CLI 枠、OpenCode の無料モデル、ローカルモデルを横断して使え、従量課金は必要な分だけ。</li>
@@ -653,7 +653,7 @@
         </ul>
         </div>
 
-        <h2 id="ja-s10">10. 弱み・トレードオフ</h2>
+        <h2 id="ja-s10">9. 弱み・トレードオフ</h2>
         <div class="cons-box"><h3>⚠️ 割り切っている点とリスク</h3>
           <ul>
           <li><strong>初回応答の遅延：</strong>リクエストごとにプロセスを起動するので、HTTP API 直結より初動が数秒遅くなりやすい。</li>
@@ -666,7 +666,7 @@
         </ul>
         </div>
 
-        <h2 id="ja-s11">11. まとめ</h2>
+        <h2 id="ja-s11">10. まとめ</h2>
         <p>Hyperion は、VPS を個人の全ライフサイクル自律型 AI 開発・運用ハブ（個人版 OpenAI dots / Meta Muse）とし、SSH なしで Web / モバイルから最小コストで複数の AI CLI・モデルを操るための軽量中継層です。会話の文脈をアプリ側に持つことで、同じタスクの途中でも CLI を自由に乗り換えられ、枠切れ時の自動降格も自然に実現できます。さらに VPS に常駐させることで、日常の個人アシスタントとしても、サイトやサービスを AI に自律開発・運用させる基盤としても機能します。</p>
         <p>向いているのは、<strong>VPS と複数の AI CLI（Antigravity / Claude Code / Codex / Copilot / OpenCode / DeepSeek）やローカルモデルを持ち、API 費用を抑えながらスマホや PC から使いたい開発者</strong>です。一方、ミリ秒単位の低レイテンシや大規模な商用マルチテナント運用が必要なら、公式 API ベースの構成を選ぶ方が適切です。</p>
 
@@ -678,16 +678,16 @@
         <div class="meta-tags"><span class="tag">#ASPNETCore</span><span class="tag">#SQLite</span><span class="tag">#AntigravityCLI</span><span class="tag">#ClaudeCode</span><span class="tag">#OpenCode</span><span class="tag">#DeepSeek</span><span class="tag">#SelfHosted</span><span class="tag">#PWA</span></div>
         <div class="repo-bar"><span>📦 开源仓库（公开版）</span><a href="https://github.com/riangone/ai-chat" target="_blank" rel="noopener noreferrer">https://github.com/riangone/ai-chat ↗</a></div>
         <nav class="toc"><div class="toc-title">目录</div><ul>
-            <li><a href="#zh-s2">2. 整体架构与设计思路</a></li>
-            <li><a href="#zh-s3">3. 支持的提供商与接入方式</a></li>
-            <li><a href="#zh-s4">4. 核心设计</a></li>
-            <li><a href="#zh-s5">5. 其他主要功能</a></li>
-            <li><a href="#zh-s6">6. 部署在 VPS 上能做什么</a></li>
-            <li><a href="#zh-s7">7. 通知</a></li>
-            <li><a href="#zh-s8">8. 安全</a></li>
-            <li><a href="#zh-s9">9. 优势</a></li>
-            <li><a href="#zh-s10">10. 劣势与权衡</a></li>
-            <li><a href="#zh-s11">11. 总结</a></li>
+            <li><a href="#zh-s2">1. 整体架构与设计思路</a></li>
+            <li><a href="#zh-s3">2. 支持的提供商与接入方式</a></li>
+            <li><a href="#zh-s4">3. 核心设计</a></li>
+            <li><a href="#zh-s5">4. 其他主要功能</a></li>
+            <li><a href="#zh-s6">5. 部署在 VPS 上能做什么</a></li>
+            <li><a href="#zh-s7">6. 通知</a></li>
+            <li><a href="#zh-s8">7. 安全</a></li>
+            <li><a href="#zh-s9">8. 优势</a></li>
+            <li><a href="#zh-s10">9. 劣势与权衡</a></li>
+            <li><a href="#zh-s11">10. 总结</a></li>
         </ul></nav>
 
         <div class="callout"><div class="callout-title">核心理念（Concept）</div><strong>“将 VPS 打造为个人的全生命周期自主 AI 研发与运维中枢（类似个人版 OpenAI dots / Meta Muse），通过 Web / 移动端以最低成本调度各类 AI CLI 与模型。”</strong><br/>本项目的架构与设计思想，凝聚为以下四大核心维度（4 大支柱）：</div>
@@ -698,7 +698,7 @@
           <div class="card"><h4>4. 架构哲学：轻量、独立、高数据主权</h4><p>拒绝过度工程与重型消息队列，以 ASP.NET Core 10 Minimal API + SQLite + Caddy 单进程、极低资源开销稳定运行。易于移植至 Go、Rust、Python、Node.js 等其他技术栈。生产数据库与机密密钥同代码仓库严格物理隔离，确保绝对的数据主权。</p></div>
         </div>
 
-        <h2 id="zh-s2">2. 整体架构与设计思路</h2>
+        <h2 id="zh-s2">1. 整体架构与设计思路</h2>
         <p>面向个人使用，不引入微服务和消息队列，采用 <strong>ASP.NET Core 10 Minimal API + EF Core / SQLite + HTMX / Tailwind / DaisyUI</strong> 的单进程结构，前面由 Caddy 终结 HTTPS。虽然用 .NET 实现，但结构就是「Web 网关 + 子进程执行 + SSE 推送 + SQLite」，<strong>可以方便地移植到 Go / Node.js / Python / Rust 等其他语言</strong>。</p>
         <p>端点分成 12 个模块（认证、聊天、记忆、技能、CLI、项目、ToDo、笔记、文件、通知、附件、输入历史），回复通过 SSE 流式输出。还有关掉页面也会继续的“后台执行”，完成后会收到 Web Push。</p>
         <div class="diagram-box">
@@ -762,7 +762,7 @@
           </svg>
           <div class="diagram-caption">图1：客户端 ⇄ VPS ⇄ 多个 AI CLI / DeepSeek / 本地模型 的整体结构</div>
         </div>
-        <h2 id="zh-s3">3. 支持的提供商与接入方式</h2>
+        <h2 id="zh-s3">2. 支持的提供商与接入方式</h2>
         <p>CLI 以子进程方式调用，OpenAI 兼容的 HTTP API 直接调用。每个聊天、每个会话都可以切换提供商和模型。</p>
         <div class="provider-group">
           <div class="provider-group-title">CLI（订阅额度 / 免费额度）</div>
@@ -785,7 +785,7 @@
         <div class="callout"><div class="callout-title">DeepSeek</div>DeepSeek 有三种用法：<strong>dsh CLI（官方 Harness 的 headless 模式）、DeepSeek API（HTTP 直连、流式输出）、OpenCode 的免费模型</strong>。前两种需要 API Key，OpenCode 用免费额度。</div>
         <p>各 CLI 的差异（参数、走 stdin 还是参数、JSON 输出格式）都封装在 <code>IProviderAdapter</code> 和 <code>ICliOutputParser</code> 里。参数列表由 <code>ProviderAdapterGoldenTests</code> 按字节固定，意外的改动会被测试发现。</p>
 
-        <h2 id="zh-s4">4. 核心设计</h2>
+        <h2 id="zh-s4">3. 核心设计</h2>
         <h3>4.1 在同一个聊天中途切换提供商</h3>
         <p>在一个聊天（任务）进行到一半时，也可以随意切换 CLI、API 和模型，接着干活。</p>
         <p>能做到这一点，是因为<strong>对话历史保存在应用自己的数据库里，而不是 CLI 的会话里</strong>。每个请求都会启动一个新的 CLI 进程，提示词里每次都注入从数据库拼出来的历史、长期记忆和项目设置。换成哪个 CLI，拿到的都是同样的上下文。</p>
@@ -859,14 +859,14 @@
           <div class="card"><h4>自动续问</h4><p>如果仍然只回了一句“正在运行，请稍等”这类简短进度说明（默认 200 字以内）就结束，<code>ProgressOnlyReplyDetector</code> 会识别出来，自动续问一次并把结果接上</p></div>
         </div>
 
-        <h2 id="zh-s5">5. 其他主要功能</h2>
+        <h2 id="zh-s5">4. 其他主要功能</h2>
         <div class="grid-2">
           <div class="card"><h4>多会话・后台执行</h4><p>每个会话可单独选择 CLI / 模型；关掉页面后服务器端也会执行到底，完成后用 Web Push 通知</p></div>
           <div class="card"><h4>工作区集成</h4><p>按项目设置工作目录、系统提示词和首选提供商；只能访问允许目录的 Web 文件管理器；附件</p></div>
           <div class="card"><h4>对话压缩</h4><p>长对话压缩成交接备忘格式，控制在各提供商的上下文预算之内</p></div>
         </div>
 
-        <h2 id="zh-s6">6. 部署在 VPS 上能做什么</h2>
+        <h2 id="zh-s6">5. 部署在 VPS 上能做什么</h2>
         <div class="grid-2">
           <div class="card"><h4>🧑‍💼 自己专属的个人助手</h4><p>长期记忆、待办、笔记、提醒和 Web Push 都有，可以自建一个像 OpenAI 的 dots、Meta 的 Muse 那样“记得你、随时能叫出来”的助手。所有数据都留在自己的 VPS 上。</p></div>
           <div class="card"><h4>🚀 让 AI 开发、部署、上线和维护</h4><p>以管理者身份使用时，CLI 可以在 VPS 上的项目目录里写代码、构建、测试，一直做到用 systemd 和 Caddy 发布上线。</p></div>
@@ -888,14 +888,14 @@
         </div>
         <p>这台 VPS 上，包括本站（0101.click）在内的多个 Web 应用和服务，都是按这个流程开发、部署和维护的。</p>
 
-        <h2 id="zh-s7">7. 通知</h2>
+        <h2 id="zh-s7">6. 通知</h2>
         <ul>
           <li>应用内：<strong>Web Push</strong>（回复完成、提醒）。VAPID 密钥放在 <code>appsettings.Local.json</code>。</li>
           <li>VPS 运维侧：监控和备份的<strong>邮件通知</strong>。</li>
           <li>目前没有 Slack / LINE / Telegram 等 SNS 集成。</li>
         </ul>
 
-        <h2 id="zh-s8">8. 安全</h2>
+        <h2 id="zh-s8">7. 安全</h2>
         <ul>
           <li>Cookie 认证 + BCrypt，Passkey（WebAuthn / FIDO2）。</li>
           <li>校验 Origin / Referer 的 CSRF 中间件。</li>
@@ -904,7 +904,7 @@
           <li>生产库、VAPID 密钥和本机路径都放在仓库外（systemd 环境变量和 <code>appsettings.Local.json</code>），作为开源项目公开也不会混入机密信息。</li>
         </ul>
 
-        <h2 id="zh-s9">9. 优势</h2>
+        <h2 id="zh-s9">8. 优势</h2>
         <div class="pros-box"><h3>✅ CLI + 自托管架构的优势</h3>
           <ul>
           <li><strong>成本效率：</strong>横跨订阅的 CLI 额度、OpenCode 免费模型和本地模型，按量付费只用必要的部分。</li>
@@ -916,7 +916,7 @@
         </ul>
         </div>
 
-        <h2 id="zh-s10">10. 劣势与权衡</h2>
+        <h2 id="zh-s10">9. 劣势与权衡</h2>
         <div class="cons-box"><h3>⚠️ 设计取舍与风险</h3>
           <ul>
           <li><strong>首次响应延迟：</strong>每个请求都要启动进程，起步往往比直连 HTTP API 慢几秒。</li>
@@ -929,7 +929,7 @@
         </ul>
         </div>
 
-        <h2 id="zh-s11">11. 总结</h2>
+        <h2 id="zh-s11">10. 总结</h2>
         <p>Hyperion 是将 VPS 打造为个人的全生命周期自主 AI 研发与运维中枢（个人版 OpenAI dots / Meta Muse），通过 Web / 移动端以最低成本调度各类 AI CLI 与模型的轻量中转层。上下文保存在应用这一侧，所以同一个任务中途也能随意换 CLI，额度用完时的自动降级也就顺理成章。常驻在 VPS 上，它既能当个人助手，也能作为让 AI 自主开发、运维站点和服务的坚实基盘。</p>
         <p>适合的人：<strong>有 VPS、有多个 AI CLI（Antigravity / Claude Code / Codex / Copilot / OpenCode / DeepSeek）或本地模型，想压低 API 费用、从手机和电脑上使用的开发者</strong>。如果需要毫秒级的低延迟，或大规模商业多租户运营，选择基于官方 API 的架构更合适。</p>
 
@@ -941,16 +941,16 @@
         <div class="meta-tags"><span class="tag">#ASPNETCore</span><span class="tag">#SQLite</span><span class="tag">#AntigravityCLI</span><span class="tag">#ClaudeCode</span><span class="tag">#OpenCode</span><span class="tag">#DeepSeek</span><span class="tag">#SelfHosted</span><span class="tag">#PWA</span></div>
         <div class="repo-bar"><span>📦 오픈소스 저장소(공개판)</span><a href="https://github.com/riangone/ai-chat" target="_blank" rel="noopener noreferrer">https://github.com/riangone/ai-chat ↗</a></div>
         <nav class="toc"><div class="toc-title">목차</div><ul>
-            <li><a href="#ko-s2">2. 전체 아키텍처와 설계 철학</a></li>
-            <li><a href="#ko-s3">3. 지원 프로바이더와 연결 방식</a></li>
-            <li><a href="#ko-s4">4. 핵심 설계</a></li>
-            <li><a href="#ko-s5">5. 그 밖의 주요 기능</a></li>
-            <li><a href="#ko-s6">6. VPS에 두면 무엇을 할 수 있나</a></li>
-            <li><a href="#ko-s7">7. 알림</a></li>
-            <li><a href="#ko-s8">8. 보안</a></li>
-            <li><a href="#ko-s9">9. 장점</a></li>
-            <li><a href="#ko-s10">10. 단점과 트레이드오프</a></li>
-            <li><a href="#ko-s11">11. 요약</a></li>
+            <li><a href="#ko-s2">1. 전체 아키텍처와 설계 철학</a></li>
+            <li><a href="#ko-s3">2. 지원 프로바이더와 연결 방식</a></li>
+            <li><a href="#ko-s4">3. 핵심 설계</a></li>
+            <li><a href="#ko-s5">4. 그 밖의 주요 기능</a></li>
+            <li><a href="#ko-s6">5. VPS에 두면 무엇을 할 수 있나</a></li>
+            <li><a href="#ko-s7">6. 알림</a></li>
+            <li><a href="#ko-s8">7. 보안</a></li>
+            <li><a href="#ko-s9">8. 장점</a></li>
+            <li><a href="#ko-s10">9. 단점과 트레이드오프</a></li>
+            <li><a href="#ko-s11">10. 요약</a></li>
         </ul></nav>
 
         <div class="callout"><div class="callout-title">핵심 콘셉트 (설계 철학)</div><strong>"VPS를 개인의 전 주기 자율형 AI 개발·운영 허브(개인용 OpenAI dots / Meta Muse)로 탈바꿈하여, Web 및 모바일에서 최소 비용으로 여러 AI CLI와 모델을 조율한다."</strong><br/>이 프로젝트의 아키텍처와 설계 철학은 다음 4대 핵심 기둥으로 집약됩니다.</div>
@@ -961,7 +961,7 @@
           <div class="card"><h4>4. 설계 철학: 경량·독립·완전한 데이터 주권</h4><p>과도한 분산 시스템과 큐를 배제하고 ASP.NET Core 10 Minimal API + SQLite + Caddy 단일 프로세스로 저자원 고효율 구동. 타 언어(Go, Rust, Python, Node.js) 이식이 용이하며, 운영 DB와 비밀값을 코드 저장소 외부에 철저히 격리하여 완전한 데이터 주권 보장.</p></div>
         </div>
 
-        <h2 id="ko-s2">2. 전체 아키텍처와 설계 철학</h2>
+        <h2 id="ko-s2">1. 전체 아키텍처와 설계 철학</h2>
         <p>개인 운영이 전제이므로 마이크로서비스나 메시지 큐 없이 <strong>ASP.NET Core 10 Minimal API + EF Core / SQLite + HTMX / Tailwind / DaisyUI</strong> 단일 프로세스 구성을 택했습니다. 앞단에서는 Caddy가 HTTPS를 종료합니다. .NET으로 구현했지만 구조는 「웹 게이트웨이 + 자식 프로세스 실행 + SSE 전송 + SQLite」로 단순해 <strong>Go / Node.js / Python / Rust 등 다른 언어로도 이식할 수 있습니다</strong>.</p>
         <p>엔드포인트는 12개 모듈(인증·채팅·기억·스킬·CLI·프로젝트·ToDo·메모·파일·알림·첨부·입력 이력)로 나뉘며, 응답은 SSE로 스트리밍합니다. 화면을 닫아도 계속되는 "백그라운드 실행"도 있으며, 완료되면 Web Push가 옵니다.</p>
         <div class="diagram-box">
@@ -1025,7 +1025,7 @@
           </svg>
           <div class="diagram-caption">그림1: 클라이언트 ⇄ VPS ⇄ 여러 AI CLI / DeepSeek / 로컬 모델 전체 구성</div>
         </div>
-        <h2 id="ko-s3">3. 지원 프로바이더와 연결 방식</h2>
+        <h2 id="ko-s3">2. 지원 프로바이더와 연결 방식</h2>
         <p>CLI는 서브프로세스로, OpenAI 호환 HTTP API는 직접 호출합니다. 채팅·세션마다 프로바이더와 모델을 바꿀 수 있습니다.</p>
         <div class="provider-group">
           <div class="provider-group-title">CLI (구독 한도 / 무료 한도)</div>
@@ -1048,7 +1048,7 @@
         <div class="callout"><div class="callout-title">DeepSeek</div>DeepSeek는 <strong>dsh CLI(공식 Harness의 headless 모드)·DeepSeek API(HTTP 직접 연결·스트리밍)·OpenCode의 무료 모델</strong> 세 가지 방식으로 쓸 수 있습니다. 앞의 두 가지는 API 키가 필요하고, OpenCode는 무료 할당량으로 동작합니다.</div>
         <p>CLI마다 다른 점(인자, stdin인지 인자인지, JSON 출력 형식)은 <code>IProviderAdapter</code>와 <code>ICliOutputParser</code>에 가둬 두었습니다. 인자 목록은 <code>ProviderAdapterGoldenTests</code>로 바이트 단위까지 고정해, 의도하지 않은 변경은 테스트에서 드러납니다.</p>
 
-        <h2 id="ko-s4">4. 핵심 설계</h2>
+        <h2 id="ko-s4">3. 핵심 설계</h2>
         <h3>4.1 같은 채팅 도중에 프로바이더 갈아타기</h3>
         <p>하나의 채팅(작업) 도중에도 CLI·API·모델을 자유롭게 바꿔 가며 작업을 이어갈 수 있습니다.</p>
         <p>이것이 가능한 이유는 <strong>대화 기록을 CLI 쪽 세션이 아니라 앱의 DB에 두기</strong> 때문입니다. 각 CLI는 요청마다 새 프로세스로 실행되고, 프롬프트에는 DB에서 조립한 기록·장기 기억·프로젝트 설정을 매번 주입합니다. 어떤 CLI로 바꿔도 같은 맥락을 받습니다.</p>
@@ -1122,14 +1122,14 @@
           <div class="card"><h4>자동 계속</h4><p>그래도 "실행 중입니다, 잠시 기다려 주세요" 같은 짧은 진행 보고(기본 200자 이내)만으로 끝나면 <code>ProgressOnlyReplyDetector</code>가 감지해 한 번만 이어서 요청하고 결과를 이어 붙입니다</p></div>
         </div>
 
-        <h2 id="ko-s5">5. 그 밖의 주요 기능</h2>
+        <h2 id="ko-s5">4. 그 밖의 주요 기능</h2>
         <div class="grid-2">
           <div class="card"><h4>멀티 세션·백그라운드 실행</h4><p>세션마다 CLI / 모델을 고를 수 있고, 화면을 닫아도 서버에서 끝까지 실행. 완료는 Web Push로 알림</p></div>
           <div class="card"><h4>워크스페이스 연동</h4><p>프로젝트 단위의 작업 디렉터리와 시스템 프롬프트·선호 프로바이더 설정, 허용 루트 안으로 제한한 Web 파일 관리자, 첨부 파일</p></div>
           <div class="card"><h4>대화 압축</h4><p>긴 대화는 인수인계 메모 형식으로 요약해 프로바이더별 맥락 예산에 맞춤</p></div>
         </div>
 
-        <h2 id="ko-s6">6. VPS에 두면 무엇을 할 수 있나</h2>
+        <h2 id="ko-s6">5. VPS에 두면 무엇을 할 수 있나</h2>
         <div class="grid-2">
           <div class="card"><h4>🧑‍💼 나만의 개인 비서</h4><p>장기 기억·ToDo·메모·리마인더·Web Push가 갖춰져 있어, OpenAI의 dots나 Meta의 Muse처럼 "나를 기억하고 언제든 부를 수 있는 비서"를 직접 가질 수 있습니다. 데이터는 모두 내 VPS에 남습니다.</p></div>
           <div class="card"><h4>🚀 개발·배포·공개·유지보수를 AI에게</h4><p>관리자로 쓰면 CLI가 VPS의 프로젝트 디렉터리에서 코드를 작성하고, 빌드·테스트한 뒤 systemd와 Caddy로 공개하는 데까지 실행할 수 있습니다.</p></div>
@@ -1151,14 +1151,14 @@
         </div>
         <p>이 VPS에서는 이 사이트(0101.click)를 포함한 여러 Web 앱·서비스가 이 흐름으로 개발·배포·유지보수되고 있습니다.</p>
 
-        <h2 id="ko-s7">7. 알림</h2>
+        <h2 id="ko-s7">6. 알림</h2>
         <ul>
           <li>앱 내: <strong>Web Push</strong>(응답 완료·리마인더). VAPID 키는 <code>appsettings.Local.json</code>에 둡니다.</li>
           <li>VPS 운영 쪽: 모니터링과 백업의 <strong>메일 알림</strong>.</li>
           <li>Slack / LINE / Telegram 등 SNS 연동은 현재 없습니다.</li>
         </ul>
 
-        <h2 id="ko-s8">8. 보안</h2>
+        <h2 id="ko-s8">7. 보안</h2>
         <ul>
           <li>Cookie 인증 + BCrypt, Passkey(WebAuthn / FIDO2).</li>
           <li>Origin / Referer를 대조하는 CSRF 미들웨어.</li>
@@ -1167,7 +1167,7 @@
           <li>운영 DB·VAPID 키·로컬 경로는 저장소 밖(systemd 환경 변수와 <code>appsettings.Local.json</code>)에 두므로, OSS로 공개해도 비밀 정보가 섞이지 않습니다.</li>
         </ul>
 
-        <h2 id="ko-s9">9. 장점</h2>
+        <h2 id="ko-s9">8. 장점</h2>
         <div class="pros-box"><h3>✅ CLI 기반 × 셀프 호스팅 구성의 이점</h3>
           <ul>
           <li><strong>비용 효율: </strong>구독 CLI 할당량, OpenCode 무료 모델, 로컬 모델을 넘나들며 쓰고, 종량 과금은 필요한 만큼만.</li>
@@ -1179,7 +1179,7 @@
         </ul>
         </div>
 
-        <h2 id="ko-s10">10. 단점과 트레이드오프</h2>
+        <h2 id="ko-s10">9. 단점과 트레이드오프</h2>
         <div class="cons-box"><h3>⚠️ 감수한 트레이드오프와 리스크</h3>
           <ul>
           <li><strong>첫 응답 지연: </strong>요청마다 프로세스를 띄우므로 HTTP API 직접 연결보다 시작이 몇 초 늦어지기 쉽다.</li>
@@ -1192,7 +1192,7 @@
         </ul>
         </div>
 
-        <h2 id="ko-s11">11. 요약</h2>
+        <h2 id="ko-s11">10. 요약</h2>
         <p>Hyperion은 VPS를 개인의 전 주기 자율형 AI 개발·운영 허브(개인용 OpenAI dots / Meta Muse)로 탈바꿈하여, SSH 없이 웹과 모바일에서 최소 비용으로 여러 AI CLI와 모델을 다루기 위한 가벼운 중계 계층입니다. 대화 맥락을 앱 쪽에 두기 때문에 같은 작업 도중에도 CLI를 자유롭게 갈아탈 수 있고, 할당량 소진 시의 자동 강등도 자연스럽게 이뤄집니다. VPS에 상주함으로써 개인 비서로도, 사이트와 서비스를 AI가 자율적으로 개발·운영하는 플랫폼으로도 기능합니다.</p>
         <p>적합한 사람은 <strong>VPS와 여러 AI CLI(Antigravity / Claude Code / Codex / Copilot / OpenCode / DeepSeek)나 로컬 모델을 갖고, API 비용을 줄이면서 스마트폰이나 PC에서 쓰고 싶은 개발자</strong>입니다. 반면 밀리초 단위의 저지연이나 대규모 상용 멀티 테넌트 운영이 필요하다면 공식 API 기반 구성이 더 알맞습니다.</p>
 
@@ -1204,16 +1204,16 @@
         <div class="meta-tags"><span class="tag">#ASPNETCore</span><span class="tag">#SQLite</span><span class="tag">#AntigravityCLI</span><span class="tag">#ClaudeCode</span><span class="tag">#OpenCode</span><span class="tag">#DeepSeek</span><span class="tag">#SelfHosted</span><span class="tag">#PWA</span></div>
         <div class="repo-bar"><span>📦 Open-source repository (public edition)</span><a href="https://github.com/riangone/ai-chat" target="_blank" rel="noopener noreferrer">https://github.com/riangone/ai-chat ↗</a></div>
         <nav class="toc"><div class="toc-title">Contents</div><ul>
-            <li><a href="#en-s2">2. Architecture &amp; Design</a></li>
-            <li><a href="#en-s3">3. Supported Providers &amp; How They Connect</a></li>
-            <li><a href="#en-s4">4. Core Design</a></li>
-            <li><a href="#en-s5">5. Other Key Features</a></li>
-            <li><a href="#en-s6">6. What a VPS Enables</a></li>
-            <li><a href="#en-s7">7. Notifications</a></li>
-            <li><a href="#en-s8">8. Security</a></li>
-            <li><a href="#en-s9">9. Pros</a></li>
-            <li><a href="#en-s10">10. Cons &amp; Trade-offs</a></li>
-            <li><a href="#en-s11">11. Summary</a></li>
+            <li><a href="#en-s2">1. Architecture &amp; Design</a></li>
+            <li><a href="#en-s3">2. Supported Providers &amp; How They Connect</a></li>
+            <li><a href="#en-s4">3. Core Design</a></li>
+            <li><a href="#en-s5">4. Other Key Features</a></li>
+            <li><a href="#en-s6">5. What a VPS Enables</a></li>
+            <li><a href="#en-s7">6. Notifications</a></li>
+            <li><a href="#en-s8">7. Security</a></li>
+            <li><a href="#en-s9">8. Pros</a></li>
+            <li><a href="#en-s10">9. Cons &amp; Trade-offs</a></li>
+            <li><a href="#en-s11">10. Summary</a></li>
         </ul></nav>
 
         <div class="callout"><div class="callout-title">Core Concept &amp; Philosophy</div><strong>“Turning a VPS into a personal, full-lifecycle autonomous AI engineering &amp; ops hub (like a self-hosted OpenAI dots or Meta Muse), orchestrating multiple AI CLIs and models with minimal cost from web and mobile.”</strong><br/>The architecture and design philosophy are centered around 4 core pillars:</div>
@@ -1224,7 +1224,7 @@
           <div class="card"><h4>4. Architectural Philosophy:<br/>Lightweight, Independent &amp; Full Data Sovereignty</h4><p>Eliminating over-engineered microservices and queues in favor of a single-process ASP.NET Core 10 Minimal API + SQLite + Caddy stack with minimal resource consumption. Highly portable to Go, Rust, Python, or Node.js, while production databases and credentials remain strictly segregated outside the repository.</p></div>
         </div>
 
-        <h2 id="en-s2">2. Architecture &amp; Design</h2>
+        <h2 id="en-s2">1. Architecture &amp; Design</h2>
         <p>It's built for personal use, so there are no microservices or message queues: a single process on <strong>ASP.NET Core 10 Minimal API + EF Core / SQLite + HTMX / Tailwind / DaisyUI</strong>, with Caddy terminating HTTPS in front. It's written in .NET, but the shape is simple (web gateway + child processes + SSE + SQLite), so <strong>it ports easily to Go, Node.js, Python, Rust or other languages</strong>.</p>
         <p>Endpoints are split into 12 modules (auth, chat, memory, skills, CLI, projects, todos, notes, files, notifications, attachments, input history), and replies stream over SSE. Background runs keep going after you close the page, and a Web Push arrives when they finish.</p>
         <div class="diagram-box">
@@ -1288,7 +1288,7 @@
           </svg>
           <div class="diagram-caption">Figure 1: Clients ⇄ VPS ⇄ AI CLIs / DeepSeek / local models</div>
         </div>
-        <h2 id="en-s3">3. Supported Providers &amp; How They Connect</h2>
+        <h2 id="en-s3">2. Supported Providers &amp; How They Connect</h2>
         <p>CLIs run as subprocesses; OpenAI-compatible HTTP APIs are called directly. Provider and model can be switched per chat and per session.</p>
         <div class="provider-group">
           <div class="provider-group-title">CLI (Subscription / Free Tier)</div>
@@ -1311,7 +1311,7 @@
         <div class="callout"><div class="callout-title">DeepSeek</div>DeepSeek can be used three ways: <strong>the dsh CLI (the official Harness in headless mode), the DeepSeek API (direct HTTP, streaming) and OpenCode's free model</strong>. The first two need an API key; OpenCode runs on its free quota.</div>
         <p>Per-CLI differences (arguments, stdin vs. arguments, JSON output format) are contained in <code>IProviderAdapter</code> and <code>ICliOutputParser</code>. Argument lists are pinned byte-for-byte by <code>ProviderAdapterGoldenTests</code>, so unintended changes show up in tests.</p>
 
-        <h2 id="en-s4">4. Core Design</h2>
+        <h2 id="en-s4">3. Core Design</h2>
         <h3>4.1 Switching providers in the middle of a chat</h3>
         <p>Even halfway through one chat (task), you can freely switch CLI, API or model and keep working.</p>
         <p>This works because <strong>the conversation history lives in the app's database, not in a CLI session</strong>. Every request starts a new CLI process, and each prompt is injected with history, long-term memory and project settings assembled from the database. Whichever CLI you switch to receives the same context.</p>
@@ -1385,14 +1385,14 @@
           <div class="card"><h4>Auto-continue</h4><p>If a reply still ends with just a short progress note such as "running, please wait" (200 chars or less by default), <code>ProgressOnlyReplyDetector</code> detects it, asks once to continue and concatenates the result</p></div>
         </div>
 
-        <h2 id="en-s5">5. Other Key Features</h2>
+        <h2 id="en-s5">4. Other Key Features</h2>
         <div class="grid-2">
           <div class="card"><h4>Multi-session &amp; background runs</h4><p>Choose CLI / model per session; runs to completion on the server even if you close the page, with a Web Push when done</p></div>
           <div class="card"><h4>Workspace integration</h4><p>Per-project working directory, system prompt and preferred provider; a web file manager restricted to allowed roots; attachments</p></div>
           <div class="card"><h4>Conversation compaction</h4><p>Long conversations are summarized into handoff notes to fit each provider’s context budget</p></div>
         </div>
 
-        <h2 id="en-s6">6. What a VPS Enables</h2>
+        <h2 id="en-s6">5. What a VPS Enables</h2>
         <div class="grid-2">
           <div class="card"><h4>🧑‍💼 Your own personal assistant</h4><p>With long-term memory, todos, notes, reminders and Web Push, you get your own "assistant that remembers you and is always there", like OpenAI's dots or Meta's Muse. All data stays on your VPS.</p></div>
           <div class="card"><h4>🚀 Let AI build, deploy, publish and maintain</h4><p>As an admin, the CLI can write code in a project directory on the VPS, build and test it, and go all the way to publishing it with systemd and Caddy.</p></div>
@@ -1414,14 +1414,14 @@
         </div>
         <p>On this VPS, several web apps and services, including this site (0101.click), are developed, deployed and maintained this way.</p>
 
-        <h2 id="en-s7">7. Notifications</h2>
+        <h2 id="en-s7">6. Notifications</h2>
         <ul>
           <li>In the app: <strong>Web Push</strong> (reply completion, reminders). VAPID keys go in <code>appsettings.Local.json</code>.</li>
           <li>On the VPS operations side: <strong>email notifications</strong> for monitoring and backups.</li>
           <li>There is no SNS integration (Slack / LINE / Telegram, etc.) at the moment.</li>
         </ul>
 
-        <h2 id="en-s8">8. Security</h2>
+        <h2 id="en-s8">7. Security</h2>
         <ul>
           <li>Cookie auth + BCrypt, Passkey (WebAuthn / FIDO2).</li>
           <li>CSRF middleware that checks Origin / Referer.</li>
@@ -1430,7 +1430,7 @@
           <li>The production DB, VAPID keys and local paths live outside the repository (systemd environment variables and <code>appsettings.Local.json</code>), so publishing it as OSS leaks no secrets.</li>
         </ul>
 
-        <h2 id="en-s9">9. Pros</h2>
+        <h2 id="en-s9">8. Pros</h2>
         <div class="pros-box"><h3>✅ Why CLI-backed self-hosting works</h3>
           <ul>
           <li><strong>Cost efficiency: </strong>use subscription CLI quotas, OpenCode free models and local models together; pay per token only when needed.</li>
@@ -1442,7 +1442,7 @@
         </ul>
         </div>
 
-        <h2 id="en-s10">10. Cons &amp; Trade-offs</h2>
+        <h2 id="en-s10">9. Cons &amp; Trade-offs</h2>
         <div class="cons-box"><h3>⚠️ Trade-offs and risks</h3>
           <ul>
           <li><strong>First-response latency: </strong>each request starts a process, so it tends to start a few seconds slower than a direct HTTP API.</li>
@@ -1455,7 +1455,7 @@
         </ul>
         </div>
 
-        <h2 id="en-s11">11. Summary</h2>
+        <h2 id="en-s11">10. Summary</h2>
         <p>Hyperion is a lightweight relay layer that turns a VPS into a personal, full-lifecycle autonomous AI engineering &amp; ops hub (like a self-hosted OpenAI dots or Meta Muse), orchestrating multiple AI CLIs and models from web and mobile with minimal cost and no SSH. Keeping the conversation context in the app lets you switch CLIs freely even in the middle of a task, and makes automatic downgrade on exhausted quota fall out naturally. Running 24/7 on your VPS, it serves both as an everyday personal assistant and as a solid foundation where AI autonomously builds, deploys, and maintains your sites and services.</p>
         <p>It fits <strong>developers who already have a VPS and several AI CLIs (Antigravity / Claude Code / Codex / Copilot / OpenCode / DeepSeek) or local models, and want to use them from a phone or PC while keeping API costs down</strong>. If you need millisecond latency or large-scale commercial multi-tenancy, building directly on official APIs is the better choice.</p>
 
