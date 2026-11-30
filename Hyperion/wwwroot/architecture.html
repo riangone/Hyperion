@@ -173,6 +173,15 @@
       text-decoration: none;
     }
     .repo-bar a:hover { text-decoration: underline; }
+    .wip-note {
+      margin: -8px 0 18px;
+      padding: 10px 14px;
+      border-radius: 8px;
+      border: 1px dashed #f59e0b;
+      background: #fffbeb;
+      font-size: 0.92rem;
+    }
+    .wip-note a { color: var(--primary-dark); font-weight: 600; }
 
     /* TOC */
     .toc {
@@ -416,6 +425,7 @@
         <p class="tagline"><strong>One Hub. Every AI CLI. Always On.</strong> — 複数の AI CLI を束ねる、VPS 常駐の自律開発ハブ。</p>
         <div class="meta-tags"><span class="tag">#ASPNETCore</span><span class="tag">#SQLite</span><span class="tag">#AntigravityCLI</span><span class="tag">#ClaudeCode</span><span class="tag">#OpenCode</span><span class="tag">#DeepSeek</span><span class="tag">#SelfHosted</span><span class="tag">#PWA</span></div>
         <div class="repo-bar"><span>📦 リポジトリ（OSS）</span><a href="https://github.com/riangone/Hyperion" target="_blank" rel="noopener noreferrer">https://github.com/riangone/Hyperion ↗</a></div>
+        <div class="wip-note">🚧 Hyperion は今も改善を続けているプロジェクトです。バグや設計の誤り、足りないところもまだあります。気づいた点や改善案は <a href="https://github.com/riangone/Hyperion/issues" target="_blank" rel="noopener noreferrer">GitHub の Issue</a> で教えてください。</div>
         <nav class="toc"><div class="toc-title">目次</div><ul>
             <li><a href="#ja-s1">1. 全体構成</a></li>
             <li><a href="#ja-s2">2. 使える AI</a></li>
@@ -433,6 +443,7 @@
           <div class="card"><h4>3. 開発から公開まで任せる</h4><p>AI が VPS 上のコードを直接書き換え、テストと公開まで行います。</p></div>
           <div class="card"><h4>4. 軽くて、データは手元に</h4><p>プログラム 1 つと SQLite（ファイル 1 つのデータベース）だけで動きます。データは自分の VPS の外に出ません。</p></div>
         </div>
+        <div class="callout"><div class="callout-title">Hyperion はパーソナル AI エージェントでもある</div><p>Hyperion は複数の AI CLI を束ねるハブであり、同時に自分専用のパーソナル AI エージェントでもあります。</p><ul><li><strong>あなたを覚えている</strong>：長期記憶・ToDo・メモを持ち、会話や AI が変わっても好みや経緯を引き継ぎます。</li><li><strong>自分で手を動かす</strong>：答えるだけでなく、VPS 上でコードの修正・テスト・公開まで実行します。</li><li><strong>あなたの VPS で常に動く</strong>：画面を閉じても作業を続け、終わったら Web Push で知らせます。</li></ul><p>質問に答えるだけのチャットではなく、覚えて、実行して、報告する AI です。</p></div>
 
         <h2 id="ja-s1">1. 全体構成</h2>
         <p>仕組みはシンプルです。スマホや PC のブラウザから VPS 上の Hyperion に接続すると、Hyperion が AI CLI を起動し、その出力をリアルタイムで画面に流します。</p>
@@ -609,7 +620,7 @@
         <h2 id="ja-s5">5. 通知とセキュリティ</h2>
         <ul>
           <li><strong>通知：</strong>返答の完了と ToDo の期限はブラウザの通知（Web Push）で、VPS の監視とバックアップの結果はメールで届きます。SNS には今のところ対応していません。</li>
-          <li><strong>ログイン：</strong>パスワード、または Passkey（指紋・顔認証）。ほかのサイトから送られた偽のリクエストは拒否します。</li>
+          <li><strong>ログイン：</strong>パスワード（メールの確認コードによる 2 段階認証も選べます）、または Passkey（指紋・顔認証）。ほかのサイトから送られた偽のリクエストは拒否します。</li>
           <li><strong>権限：</strong>AI が触れるのは許可したフォルダだけです。管理者以外は読み取り専用です。</li>
           <li><strong>秘密情報：</strong>本番のデータベースや鍵はリポジトリの外に置いているので、コードを公開しても漏れません。</li>
         </ul>
@@ -642,6 +653,7 @@
         <p class="tagline"><strong>One Hub. Every AI CLI. Always On.</strong> — 一个中枢，调度所有 AI CLI，全天候常驻。</p>
         <div class="meta-tags"><span class="tag">#ASPNETCore</span><span class="tag">#SQLite</span><span class="tag">#AntigravityCLI</span><span class="tag">#ClaudeCode</span><span class="tag">#OpenCode</span><span class="tag">#DeepSeek</span><span class="tag">#SelfHosted</span><span class="tag">#PWA</span></div>
         <div class="repo-bar"><span>📦 开源仓库</span><a href="https://github.com/riangone/Hyperion" target="_blank" rel="noopener noreferrer">https://github.com/riangone/Hyperion ↗</a></div>
+        <div class="wip-note">🚧 Hyperion 仍在持续维护更新，难免有 bug、设计上的错误和不完善的地方。发现问题或有改进建议，欢迎在 <a href="https://github.com/riangone/Hyperion/issues" target="_blank" rel="noopener noreferrer">GitHub Issues</a> 提出。</div>
         <nav class="toc"><div class="toc-title">目录</div><ul>
             <li><a href="#zh-s1">1. 整体架构</a></li>
             <li><a href="#zh-s2">2. 可以用哪些 AI</a></li>
@@ -659,6 +671,7 @@
           <div class="card"><h4>3. 从开发到上线都交给 AI</h4><p>AI 直接修改 VPS 上的代码，并完成测试和上线。</p></div>
           <div class="card"><h4>4. 轻量，数据在自己手里</h4><p>只有一个程序加一个 SQLite 数据库文件。数据不会离开你的 VPS。</p></div>
         </div>
+        <div class="callout"><div class="callout-title">Hyperion 也是个人 AI 智能体</div><p>Hyperion 是调度多个 AI CLI 的中枢，同时也是专属于你的个人 AI 智能体。</p><ul><li><strong>记得你</strong>：有长期记忆、待办和笔记，换了对话或换了 AI 也能延续你的偏好和来龙去脉。</li><li><strong>自己动手</strong>：不只是回答，还会在 VPS 上改代码、跑测试、上线。</li><li><strong>在你的 VPS 上常驻</strong>：关掉页面也继续干活，做完用 Web Push 通知你。</li></ul><p>它不是只会回答问题的聊天工具，而是会记住、会执行、会汇报的 AI。</p></div>
 
         <h2 id="zh-s1">1. 整体架构</h2>
         <p>结构很简单：手机或电脑的浏览器连到 VPS 上的 Hyperion，Hyperion 启动 AI CLI，再把输出实时显示到页面上。</p>
@@ -835,7 +848,7 @@
         <h2 id="zh-s5">5. 通知与安全</h2>
         <ul>
           <li><strong>通知：</strong>回复完成和待办到期，通过浏览器推送（Web Push）通知；VPS 监控和备份结果通过邮件通知。暂不支持 SNS。</li>
-          <li><strong>登录：</strong>密码，或 Passkey（指纹 / 面容）。其他网站伪造的请求会被拒绝。</li>
+          <li><strong>登录：</strong>密码（可选邮件验证码两步验证），或 Passkey（指纹 / 面容）。其他网站伪造的请求会被拒绝。</li>
           <li><strong>权限：</strong>AI 只能访问允许的文件夹；非管理员只读。</li>
           <li><strong>机密信息：</strong>正式数据库和密钥都放在仓库之外，所以公开代码也不会泄露。</li>
         </ul>
@@ -868,6 +881,7 @@
         <p class="tagline"><strong>One Hub. Every AI CLI. Always On.</strong> — 모든 AI CLI를 하나로 묶는 VPS 상주 자율 개발 허브.</p>
         <div class="meta-tags"><span class="tag">#ASPNETCore</span><span class="tag">#SQLite</span><span class="tag">#AntigravityCLI</span><span class="tag">#ClaudeCode</span><span class="tag">#OpenCode</span><span class="tag">#DeepSeek</span><span class="tag">#SelfHosted</span><span class="tag">#PWA</span></div>
         <div class="repo-bar"><span>📦 오픈소스 저장소</span><a href="https://github.com/riangone/Hyperion" target="_blank" rel="noopener noreferrer">https://github.com/riangone/Hyperion ↗</a></div>
+        <div class="wip-note">🚧 Hyperion은 지금도 계속 개선하고 있는 프로젝트입니다. 버그나 설계상의 실수, 부족한 부분이 아직 있습니다. 발견한 문제나 개선 아이디어는 <a href="https://github.com/riangone/Hyperion/issues" target="_blank" rel="noopener noreferrer">GitHub Issues</a>로 알려 주세요.</div>
         <nav class="toc"><div class="toc-title">목차</div><ul>
             <li><a href="#ko-s1">1. 전체 구성</a></li>
             <li><a href="#ko-s2">2. 사용할 수 있는 AI</a></li>
@@ -885,6 +899,7 @@
           <div class="card"><h4>3. 개발부터 공개까지 맡기기</h4><p>AI가 VPS의 코드를 직접 고치고, 테스트와 공개까지 합니다.</p></div>
           <div class="card"><h4>4. 가볍고, 데이터는 내 손에</h4><p>프로그램 하나와 SQLite 데이터베이스 파일 하나로 돌아갑니다. 데이터는 내 VPS 밖으로 나가지 않습니다.</p></div>
         </div>
+        <div class="callout"><div class="callout-title">Hyperion은 개인 AI 에이전트이기도 합니다</div><p>Hyperion은 여러 AI CLI를 묶는 허브이면서, 나만의 개인 AI 에이전트이기도 합니다.</p><ul><li><strong>나를 기억한다</strong>: 장기 기억·할 일·메모로 대화나 AI가 바뀌어도 취향과 맥락을 이어 갑니다.</li><li><strong>직접 실행한다</strong>: 답만 하지 않고 VPS에서 코드 수정·테스트·배포까지 합니다.</li><li><strong>내 VPS에서 늘 돌아간다</strong>: 화면을 닫아도 작업을 이어 가고, 끝나면 Web Push로 알려 줍니다.</li></ul><p>질문에 답만 하는 챗봇이 아니라, 기억하고 실행하고 보고하는 AI입니다.</p></div>
 
         <h2 id="ko-s1">1. 전체 구성</h2>
         <p>구조는 단순합니다. 스마트폰이나 PC 브라우저가 VPS의 Hyperion에 접속하면, Hyperion이 AI CLI를 실행하고 그 출력을 화면에 실시간으로 보여 줍니다.</p>
@@ -1061,7 +1076,7 @@
         <h2 id="ko-s5">5. 알림과 보안</h2>
         <ul>
           <li><strong>알림:</strong> 답변 완료와 할 일 기한은 브라우저 알림(Web Push)으로, VPS 모니터링과 백업 결과는 메일로 받습니다. SNS는 아직 지원하지 않습니다.</li>
-          <li><strong>로그인:</strong> 비밀번호 또는 Passkey(지문·얼굴 인식). 다른 사이트에서 보낸 위조 요청은 거부합니다.</li>
+          <li><strong>로그인:</strong> 비밀번호(이메일 인증 코드 2단계 인증 선택 가능) 또는 Passkey(지문·얼굴 인식). 다른 사이트에서 보낸 위조 요청은 거부합니다.</li>
           <li><strong>권한:</strong> AI는 허용한 폴더만 다룰 수 있고, 관리자가 아니면 읽기만 할 수 있습니다.</li>
           <li><strong>비밀 정보:</strong> 운영 데이터베이스와 키는 저장소 밖에 두므로, 코드를 공개해도 새지 않습니다.</li>
         </ul>
@@ -1094,6 +1109,7 @@
         <p class="tagline"><strong>One Hub. Every AI CLI. Always On.</strong></p>
         <div class="meta-tags"><span class="tag">#ASPNETCore</span><span class="tag">#SQLite</span><span class="tag">#AntigravityCLI</span><span class="tag">#ClaudeCode</span><span class="tag">#OpenCode</span><span class="tag">#DeepSeek</span><span class="tag">#SelfHosted</span><span class="tag">#PWA</span></div>
         <div class="repo-bar"><span>📦 Open-source repository</span><a href="https://github.com/riangone/Hyperion" target="_blank" rel="noopener noreferrer">https://github.com/riangone/Hyperion ↗</a></div>
+        <div class="wip-note">🚧 Hyperion is still being actively developed, so expect bugs, design mistakes and rough edges. If you spot a problem or have an idea, please <a href="https://github.com/riangone/Hyperion/issues" target="_blank" rel="noopener noreferrer">open a GitHub issue</a>.</div>
         <nav class="toc"><div class="toc-title">Contents</div><ul>
             <li><a href="#en-s1">1. Overview</a></li>
             <li><a href="#en-s2">2. Which AIs you can use</a></li>
@@ -1111,6 +1127,7 @@
           <div class="card"><h4>3. Hand off building and shipping</h4><p>The AI edits code on the VPS directly, then tests and deploys it.</p></div>
           <div class="card"><h4>4. Light, and your data stays with you</h4><p>One program plus one SQLite database file. Your data never leaves your VPS.</p></div>
         </div>
+        <div class="callout"><div class="callout-title">Hyperion is also a personal AI agent</div><p>Hyperion is a hub for multiple AI CLIs, and it is also your own personal AI agent.</p><ul><li><strong>Remembers you</strong>: long-term memory, to-dos and notes carry your preferences and context across conversations, even when the AI changes.</li><li><strong>Does the work</strong>: it doesn't just answer; it edits code, runs tests and deploys on your VPS.</li><li><strong>Always on, on your VPS</strong>: it keeps working after you close the page and notifies you via Web Push when done.</li></ul><p>Not a chatbot that only answers questions, but an AI that remembers, acts and reports back.</p></div>
 
         <h2 id="en-s1">1. Overview</h2>
         <p>The setup is simple. Your phone or PC browser connects to Hyperion on the VPS; Hyperion starts an AI CLI and streams its output back to the page in real time.</p>
@@ -1287,7 +1304,7 @@
         <h2 id="en-s5">5. Notifications and security</h2>
         <ul>
           <li><strong>Notifications:</strong> finished replies and due to-dos arrive as browser notifications (Web Push); VPS monitoring and backup results arrive by email. No social media integration yet.</li>
-          <li><strong>Sign-in:</strong> password or Passkey (fingerprint / face). Forged requests from other sites are rejected.</li>
+          <li><strong>Sign-in:</strong> password (optionally with an email code as a second step) or Passkey (fingerprint / face). Forged requests from other sites are rejected.</li>
           <li><strong>Permissions:</strong> the AI can only touch folders you allow; non-admins are read-only.</li>
           <li><strong>Secrets:</strong> the production database and keys live outside the repository, so publishing the code leaks nothing.</li>
         </ul>

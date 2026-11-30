@@ -152,7 +152,7 @@
         <div class="glass rounded-2xl p-6"><div class="text-2xl mb-2">🗜️</div><h3 class="font-bold mb-2" data-i18n="f3.t">長い会話の要約</h3><p class="text-sm opacity-70 leading-relaxed" data-i18n="f3.d">会話が長くなると「目標・決めたこと・今の状況・残りの作業」をまとめたメモに要約し、AI に渡す量を抑えます。</p></div>
         <div class="glass rounded-2xl p-6"><div class="text-2xl mb-2">✅</div><h3 class="font-bold mb-2" data-i18n="f4.t">ToDo・メモを頼める</h3><p class="text-sm opacity-70 leading-relaxed" data-i18n="f4.d">「ToDo に入れて」「メモして」と頼めば AI が登録します。期限が来たら通知します。</p></div>
         <div class="glass rounded-2xl p-6"><div class="text-2xl mb-2">📁</div><h3 class="font-bold mb-2" data-i18n="f5.t">ワークスペース</h3><p class="text-sm opacity-70 leading-relaxed" data-i18n="f5.d">プロジェクトごとに作業フォルダを指定できます。ブラウザからファイルを見たりアップロードしたりでき、触れるのは許可した場所だけです。添付ファイルにも対応。</p></div>
-        <div class="glass rounded-2xl p-6"><div class="text-2xl mb-2">🔐</div><h3 class="font-bold mb-2" data-i18n="f6.t">ログインと安全対策</h3><p class="text-sm opacity-70 leading-relaxed" data-i18n="f6.d">パスワードか Passkey（指紋・顔認証）でログインします。ほかのサイトからの偽のリクエストは拒否し、管理者以外が使うとき AI は読み取り専用で動きます。</p></div>
+        <div class="glass rounded-2xl p-6"><div class="text-2xl mb-2">🔐</div><h3 class="font-bold mb-2" data-i18n="f6.t">ログインと安全対策</h3><p class="text-sm opacity-70 leading-relaxed" data-i18n="f6.d">パスワード（メールの確認コードによる 2 段階認証も可）か Passkey（指紋・顔認証）でログインします。ほかのサイトからの偽のリクエストは拒否し、管理者以外が使うとき AI は読み取り専用で動きます。</p></div>
     </div>
     <div class="glass rounded-2xl p-5 mt-4 text-sm leading-relaxed" data-i18n="feat.notify">🔔 <b>通知</b>：返答の完了と ToDo の期限は <b>ブラウザ通知（Web Push）</b>、VPS の監視とバックアップの結果は <b>メール</b> で届きます。Slack・LINE・Telegram などの SNS には今のところ対応していません。</div>
 </section>
@@ -280,7 +280,7 @@
   "f5.t": "工作区",
   "f5.d": "可以按项目指定工作文件夹；在浏览器里查看、上传文件，只能访问允许的位置；支持附件。",
   "f6.t": "登录与安全",
-  "f6.d": "用密码或 Passkey（指纹 / 面容）登录；拒绝其他网站伪造的请求；非管理员使用时 AI 只读。",
+  "f6.d": "用密码（可加邮件验证码两步验证）或 Passkey（指纹 / 面容）登录；拒绝其他网站伪造的请求；非管理员使用时 AI 只读。",
   "feat.notify": "🔔 <b>通知</b>：回复完成和待办到期用<b>浏览器推送（Web Push）</b>，VPS 监控和备份结果用<b>邮件</b>。暂不支持 Slack、LINE、Telegram 等 SNS。",
   "vps.title": "部署在 VPS 上带来的可能",
   "vps.desc": "因为常驻在自己的 VPS 上，它不只是一个聊天界面。",
@@ -377,7 +377,7 @@
   "f5.t": "워크스페이스",
   "f5.d": "프로젝트마다 작업 폴더를 정할 수 있습니다. 브라우저에서 파일을 보고 올릴 수 있으며, 허용한 곳만 다룰 수 있습니다. 첨부 파일도 지원합니다.",
   "f6.t": "로그인과 보안",
-  "f6.d": "비밀번호나 Passkey(지문·얼굴 인식)로 로그인합니다. 다른 사이트에서 온 위조 요청은 거부하고, 관리자가 아니면 AI는 읽기 전용으로 동작합니다.",
+  "f6.d": "비밀번호(이메일 인증 코드 2단계 인증 가능)나 Passkey(지문·얼굴 인식)로 로그인합니다. 다른 사이트에서 온 위조 요청은 거부하고, 관리자가 아니면 AI는 읽기 전용으로 동작합니다.",
   "feat.notify": "🔔 <b>알림</b>: 답변 완료와 할 일 기한은 <b>브라우저 알림(Web Push)</b>, VPS 모니터링과 백업 결과는 <b>메일</b>로 받습니다. Slack·LINE·Telegram 같은 SNS는 아직 지원하지 않습니다.",
   "vps.title": "VPS에서 돌리기에 가능한 것",
   "vps.desc": "내 VPS에서 상시 동작하므로 채팅 화면 이상으로 쓸 수 있습니다.",
@@ -474,7 +474,7 @@
   "f5.t": "Workspace",
   "f5.d": "Set a working folder per project. Browse and upload files from the browser, limited to the places you allow. Attachments are supported too.",
   "f6.t": "Sign-in and security",
-  "f6.d": "Sign in with a password or Passkey (fingerprint / face). Forged requests from other sites are rejected, and for non-admins the AI runs read-only.",
+  "f6.d": "Sign in with a password (optionally plus an email code) or Passkey (fingerprint / face). Forged requests from other sites are rejected, and for non-admins the AI runs read-only.",
   "feat.notify": "🔔 <b>Notifications</b>: finished replies and due to-dos arrive as <b>browser notifications (Web Push)</b>; VPS monitoring and backup results arrive by <b>email</b>. Slack, LINE, Telegram and other social apps aren't supported yet.",
   "vps.title": "What running on a VPS enables",
   "vps.desc": "Because it runs on your own VPS around the clock, it's more than a chat window.",

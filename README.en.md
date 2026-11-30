@@ -6,11 +6,13 @@
 
 A self-hosted Web & PWA interface for orchestrating multiple AI CLI tools (`antigravity`, `claude`, `codex`, `copilot`, `opencode`, `dsh`, etc.) and local LLMs on your VPS — no SSH required. Use your existing CLI subscriptions from desktop or mobile browsers to save API costs.
 
+> 🚧 Hyperion is still being actively developed, so expect bugs, design mistakes and rough edges. If you spot a problem or have an idea, please [open an issue](https://github.com/riangone/Hyperion/issues).
+
 ## Features
 
 - **Multi-CLI Orchestration**: Switch seamlessly between multiple AI CLIs on the same server, with unified streaming output, concurrency control, and automatic fallback chains (`ResilientCliExecutor`).
 - **Cross-Device Web & PWA**: Mobile-friendly responsive UI (HTMX + Tailwind CSS + DaisyUI) with PWA installability and RFC 8291/8292 Web Push notifications.
-- **Security**: Cookie auth (BCrypt), WebAuthn / Passkey (FIDO2), CSRF origin enforcement, and role-based access control.
+- **Security**: Cookie auth (BCrypt), WebAuthn / Passkey (FIDO2), optional email two-factor login, CSRF origin enforcement, and role-based access control.
 - **Workspace & File Manager**: Project-scoped sessions, built-in Web File Manager with configurable `AllowedRoots`.
 - **Context Compaction & Memory**: Automatic conversation compaction and optional local vector embedding memory.
 
