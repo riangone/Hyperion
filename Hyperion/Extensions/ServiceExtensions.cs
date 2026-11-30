@@ -25,6 +25,7 @@ public static class ServiceExtensions
 
         services.Configure<CliSettings>(configuration.GetSection(CliSettings.SectionName));
         services.Configure<AiSettings>(configuration.GetSection(AiSettings.SectionName));
+        services.Configure<EmailSettings>(configuration.GetSection(EmailSettings.SectionName));
 
         services.AddMemoryCache();
         services.AddSingleton<IBackgroundTaskTracker, BackgroundTaskTracker>();
@@ -78,6 +79,8 @@ public static class ServiceExtensions
         services.AddScoped<AssistantToolService>();
         services.AddScoped<AttachmentService>();
         services.AddScoped<PasskeyService>();
+        services.AddSingleton<IEmailSender, SmtpEmailSender>();
+        services.AddSingleton<EmailTwoFactorService>();
         services.AddHttpClient("WebPush", c => c.Timeout = TimeSpan.FromSeconds(20));
         services.AddSingleton<WebPushService>();
 

@@ -60,7 +60,7 @@ dotnet ef migrations add <Name> --project Hyperion
 
 **Background services**: `ReminderService` (Web Push for Todo due dates), `ProviderHealthProbeService` (periodic probes of providers on cooldown), `EmbeddingWarmupService` (backfills embeddings 15 seconds after startup).
 
-**Notifications**: inside the app only Web Push (`WebPushService`, VAPID keys in `appsettings.Local.json`), sent on reply completion and for reminders. The app has no email/SNS integration.
+**Notifications**: inside the app only Web Push (`WebPushService`, VAPID keys in `appsettings.Local.json`), sent on reply completion and for reminders. Email is used only for login 2FA codes (`SmtpEmailSender`, `Email` section in `appsettings.Local.json`); there is no SNS integration.
 
 ## Key Patterns
 
@@ -71,7 +71,7 @@ dotnet ef migrations add <Name> --project Hyperion
 - **Skill injection**: `MemorySearchService.SearchSkillsAsync` matches the current message against `Skill.TriggerKeywords` (word boundaries for ASCII, substring for CJK, global when empty). File-based skills are loaded by `SkillManagerService` from `AgentSkills/System/*/SKILL.md` (bundled) and `AgentSkills/User/` (`AgentSkills:BasePath` overrides the location)
 - **Project context**: linked through `ChatSession.ProjectId`. `Project.RootPath` becomes the CLI working directory, `Project.SystemPrompt` and `Agents` are injected into the system prompt, and `Preferred*` override provider/model
 - **Conversation history budget**: `TriggerChars`/`HistoryLimit`/`PerMessageChars`/`RecentMessages`/`HistoryBudgetChars` in `AiSettings:ContextCompaction` can be overridden per provider with `Providers:{provider}:*` (smaller for lmstudio/llamacpp). Compaction summaries use a handoff-note format (Goal / Constraints (verbatim) / Decisions / Tried / Current state / Open items), `ConversationCompactionService`
-- **Authentication**: cookie auth + BCrypt, Passkey (FIDO2; set `Fido2:ServerDomain`/`Origins` to the production domain in `appsettings.Local.json`). Form POSTs use `.DisableAntiforgery()`
+- **Authentication**: cookie auth + BCrypt, Passkey (FIDO2; set `Fido2:ServerDomain`/`Origins` to the production domain in `appsettings.Local.json`). Optional per-user email 2FA (`User.TwoFactorEnabled`, `EmailTwoFactorService`): 6-digit code, 5-minute lifetime, 60-second resend cooldown, 5 failed attempts max, challenges kept in `IMemoryCache` (a restart invalidates pending codes). Passkey sign-in skips it. Enabling requires SMTP to be configured. Form POSTs use `.DisableAntiforgery()`
 - **CSRF**: `Middleware/OriginCsrfMiddleware.cs` checks Origin (or Referer if absent) against Host for cookie-bearing POST/PUT/PATCH/DELETE (403 on mismatch). Non-browser clients without either header pass. `Security:Csrf:Mode` = Enforce/LogOnly/Off, `Security:Csrf:AllowedOrigins`
 - **Path safety**: file operations go through `SafePathResolver` and are limited to `FileManager:AllowedRoots`
 - **HTML rendering**: fragments are built inside endpoints, with content `HtmlEncode`d

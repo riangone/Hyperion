@@ -43,24 +43,93 @@ public static class AuthEndpoints
         }).DisableAntiforgery();
         }
 
-        group.MapPost("/login", async ([FromForm] string username, [FromForm] string password, AppDbContext db, HttpContext context) => {
-            var user = await db.Users.FirstOrDefaultAsync(u => u.Username == username);
-            if (user == null || !BCrypt.Net.BCrypt.Verify(password, user.PasswordHash)) return Results.Redirect("/login?error=invalid");
-            if (!user.IsActive) return Results.Redirect("/login?error=disabled");
+        group.MapPost("/login", async ([FromForm] string username, [FromForm] string password, AppDbContext db, EmailTwoFactorService twoFactorService, HttpContext context, CancellationToken ct) => {
+            var wantsJson = context.Request.Headers.Accept.ToString().Contains("application/json", StringComparison.OrdinalIgnoreCase);
+            var user = await db.Users.FirstOrDefaultAsync(u => u.Username == username, ct);
+            if (user == null || !BCrypt.Net.BCrypt.Verify(password, user.PasswordHash))
+            {
+                return wantsJson
+                    ? Results.BadRequest(new { error = "Invalid username or password." })
+                    : Results.Redirect("/login?error=invalid");
+            }
+            if (!user.IsActive)
+            {
+                return wantsJson
+                    ? Results.BadRequest(new { error = "This account has been disabled." })
+                    : Results.Redirect("/login?error=disabled");
+            }
 
-            user.LastLoginAt = DateTime.UtcNow;
-            await db.SaveChangesAsync();
+            if (user.TwoFactorEnabled)
+            {
+                if (string.IsNullOrWhiteSpace(user.Email))
+                {
+                    return wantsJson
+                        ? Results.BadRequest(new { error = "Two-factor authentication is enabled, but no email address is configured." })
+                        : Results.Redirect("/login?error=2fa_no_email");
+                }
 
-            var claims = new List<Claim> {
-                new Claim(ClaimTypes.Name, user.Username),
-                new Claim(ClaimTypes.NameIdentifier, user.Id.ToString()),
-                new Claim("IsAdmin", user.IsAdmin.ToString().ToLower()),
-                new Claim("DefaultProvider", user.DefaultProvider ?? "")
-            };
-            var identity = new ClaimsIdentity(claims, CookieAuthenticationDefaults.AuthenticationScheme);
-            await context.SignInAsync(CookieAuthenticationDefaults.AuthenticationScheme, new ClaimsPrincipal(identity));
-            return Results.Redirect("/");
+                try
+                {
+                    var challenge = await twoFactorService.CreateChallengeAsync(user, ct);
+                    return wantsJson
+                        ? Results.Ok(new {
+                            requiresTwoFactor = true,
+                            challengeId = challenge.ChallengeId,
+                            maskedEmail = challenge.MaskedEmail
+                        })
+                        : Results.Redirect($"/login?twoFactor=1&challengeId={Uri.EscapeDataString(challenge.ChallengeId)}&email={Uri.EscapeDataString(challenge.MaskedEmail)}");
+                }
+                catch (Exception ex)
+                {
+                    context.RequestServices.GetRequiredService<ILoggerFactory>()
+                        .CreateLogger("Hyperion.Auth").LogError(ex, "Failed to send 2FA code for user {UserId}", user.Id);
+                    return wantsJson
+                        ? Results.BadRequest(new { error = "Failed to send verification code. Please try again later." })
+                        : Results.Redirect("/login?error=2fa_send_failed");
+                }
+            }
+
+            await SignInUserAsync(user, db, context, ct);
+            return wantsJson
+                ? Results.Ok(new { success = true, redirectUrl = "/" })
+                : Results.Redirect("/");
         }).DisableAntiforgery().RequireRateLimiting("login");
+
+        group.MapPost("/login/verify-2fa", async ([FromBody] VerifyTwoFactorRequest req, AppDbContext db, EmailTwoFactorService twoFactorService, HttpContext context, CancellationToken ct) => {
+            var verifyResult = twoFactorService.VerifyChallenge(req.ChallengeId, req.Code);
+            if (!verifyResult.Success)
+                return Results.BadRequest(new { error = verifyResult.Error });
+
+            var user = await db.Users.FindAsync(new object[] { verifyResult.UserId }, ct);
+            if (user == null || !user.IsActive)
+                return Results.BadRequest(new { error = "Account is unavailable." });
+
+            await SignInUserAsync(user, db, context, ct);
+            return Results.Ok(new { success = true, redirectUrl = "/" });
+        }).AllowAnonymous().RequireRateLimiting("login");
+
+        group.MapPost("/login/resend-2fa", async ([FromBody] ResendTwoFactorRequest req, AppDbContext db, EmailTwoFactorService twoFactorService, ILoggerFactory loggerFactory, CancellationToken ct) => {
+            if (!twoFactorService.TryGetChallengeUserId(req.ChallengeId, out var userId))
+                return Results.BadRequest(new { error = "Verification session has expired. Please log in again." });
+
+            var user = await db.Users.FindAsync(new object[] { userId }, ct);
+            if (user == null || !user.IsActive)
+                return Results.BadRequest(new { error = "Account is unavailable." });
+
+            try
+            {
+                var resend = await twoFactorService.ResendChallengeAsync(req.ChallengeId, user.Username, ct);
+                if (!resend.Success)
+                    return Results.BadRequest(new { error = resend.Error, retryAfterSeconds = resend.RetryAfterSeconds });
+
+                return Results.Ok(new { success = true, maskedEmail = resend.MaskedEmail });
+            }
+            catch (Exception ex)
+            {
+                loggerFactory.CreateLogger("Hyperion.Auth").LogError(ex, "Failed to resend 2FA code for user {UserId}", userId);
+                return Results.BadRequest(new { error = "Failed to resend verification code. Please try again later." });
+            }
+        }).AllowAnonymous().RequireRateLimiting("login");
 
         group.MapPost("/logout", async (HttpContext context) => {
             await context.SignOutAsync(CookieAuthenticationDefaults.AuthenticationScheme);
@@ -160,14 +229,64 @@ public static class AuthEndpoints
             return ok ? Results.Ok(new { success = true }) : Results.NotFound();
         }).RequireAuthorization();
 
-        group.MapGet("/me", (ClaimsPrincipal user) => {
+        group.MapGet("/me", async (ClaimsPrincipal user, AppDbContext db, EmailTwoFactorService twoFactorService) => {
             if (user.Identity?.IsAuthenticated != true) return Results.Unauthorized();
+            var userIdStr = user.FindFirstValue(ClaimTypes.NameIdentifier);
             var isAdminClaim = user.FindFirst("IsAdmin")?.Value;
             var isAdmin = isAdminClaim != null && bool.TryParse(isAdminClaim, out var adminVal) && adminVal;
+
+            string email = string.Empty;
+            bool twoFactorEnabled = false;
+            if (int.TryParse(userIdStr, out var userId))
+            {
+                var dbUser = await db.Users.AsNoTracking().FirstOrDefaultAsync(u => u.Id == userId);
+                if (dbUser != null)
+                {
+                    email = dbUser.Email ?? string.Empty;
+                    twoFactorEnabled = dbUser.TwoFactorEnabled;
+                }
+            }
+
             return Results.Ok(new {
-                id = user.FindFirstValue(ClaimTypes.NameIdentifier),
+                id = userIdStr,
                 username = user.Identity.Name,
-                isAdmin = isAdmin
+                isAdmin = isAdmin,
+                email = email,
+                twoFactorEnabled = twoFactorEnabled,
+                emailConfigured = twoFactorService.IsEmailConfigured
+            });
+        }).RequireAuthorization();
+
+        group.MapPost("/2fa/settings", async ([FromBody] TwoFactorSettingsRequest req, ClaimsPrincipal user, AppDbContext db, EmailTwoFactorService twoFactorService) => {
+            var userIdStr = user.FindFirstValue(ClaimTypes.NameIdentifier);
+            if (!int.TryParse(userIdStr, out var userId)) return Results.Unauthorized();
+
+            var dbUser = await db.Users.FindAsync(userId);
+            if (dbUser == null) return Results.NotFound();
+
+            var email = (req.Email ?? string.Empty).Trim();
+            if (!string.IsNullOrEmpty(email))
+            {
+                if (email.Length > 100 || !System.Net.Mail.MailAddress.TryCreate(email, out _))
+                    return Results.BadRequest(new { error = "Invalid email address format." });
+            }
+
+            if (req.TwoFactorEnabled)
+            {
+                if (string.IsNullOrEmpty(email))
+                    return Results.BadRequest(new { error = "An email address is required to enable email 2FA." });
+                if (!twoFactorService.IsEmailConfigured)
+                    return Results.BadRequest(new { error = "SMTP email is not configured on the server. Please configure the Email section in appsettings.Local.json first." });
+            }
+
+            dbUser.Email = email;
+            dbUser.TwoFactorEnabled = req.TwoFactorEnabled;
+            await db.SaveChangesAsync();
+
+            return Results.Ok(new {
+                success = true,
+                email = dbUser.Email,
+                twoFactorEnabled = dbUser.TwoFactorEnabled
             });
         }).RequireAuthorization();
 
@@ -219,5 +338,23 @@ public static class AuthEndpoints
         }
     }
 
+    private static async Task SignInUserAsync(User user, AppDbContext db, HttpContext context, CancellationToken ct)
+    {
+        user.LastLoginAt = DateTime.UtcNow;
+        await db.SaveChangesAsync(ct);
+
+        var claims = new List<Claim> {
+            new Claim(ClaimTypes.Name, user.Username),
+            new Claim(ClaimTypes.NameIdentifier, user.Id.ToString()),
+            new Claim("IsAdmin", user.IsAdmin.ToString().ToLower()),
+            new Claim("DefaultProvider", user.DefaultProvider ?? "")
+        };
+        var identity = new ClaimsIdentity(claims, CookieAuthenticationDefaults.AuthenticationScheme);
+        await context.SignInAsync(CookieAuthenticationDefaults.AuthenticationScheme, new ClaimsPrincipal(identity));
+    }
+
     public record PasskeyAssertionOptionsRequest(string? Username);
+    public record VerifyTwoFactorRequest(string ChallengeId, string Code);
+    public record ResendTwoFactorRequest(string ChallengeId);
+    public record TwoFactorSettingsRequest(string? Email, bool TwoFactorEnabled);
 }

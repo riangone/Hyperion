@@ -33,32 +33,54 @@
                 <span id="error-message">Invalid username or password.</span>
             </div>
 
-            <!-- Passkey Fast Login -->
-            <button id="passkey-login-btn" type="button" onclick="loginWithPasskey()" class="btn btn-primary w-full gap-2 rounded-xl mt-2">
-                <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 7a2 2 0 012 2m4 0a6 6 0 01-7.743 5.743L11 17H9v2H7v2H4a1 1 0 01-1-1v-2.586a1 1 0 01.293-.707l5.964-5.964A6 6 0 1121 9z" />
-                </svg>
-                <span>Sign in with Passkey</span>
-            </button>
-
-            <div class="text-center mt-2">
-                <button id="toggle-pwd-btn" type="button" onclick="togglePasswordSection()" class="link link-hover text-xs opacity-60">
-                    Use username & password instead
-                </button>
+            <div id="info-alert" class="alert alert-info mb-2 hidden text-sm py-2">
+                <span id="info-message"></span>
             </div>
 
-            <form id="password-login-form" action="/api/auth/login" method="POST" class="hidden mt-2 pt-2 border-t border-base-300">
+            <div id="login-step">
+                <!-- Passkey Fast Login -->
+                <button id="passkey-login-btn" type="button" onclick="loginWithPasskey()" class="btn btn-primary w-full gap-2 rounded-xl mt-2">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 7a2 2 0 012 2m4 0a6 6 0 01-7.743 5.743L11 17H9v2H7v2H4a1 1 0 01-1-1v-2.586a1 1 0 01.293-.707l5.964-5.964A6 6 0 1121 9z" />
+                    </svg>
+                    <span>Sign in with Passkey</span>
+                </button>
+
+                <div class="text-center mt-2">
+                    <button id="toggle-pwd-btn" type="button" onclick="togglePasswordSection()" class="link link-hover text-xs opacity-60">
+                        Use username & password instead
+                    </button>
+                </div>
+
+                <form id="password-login-form" action="/api/auth/login" method="POST" onsubmit="handlePasswordLogin(event)" class="hidden mt-2 pt-2 border-t border-base-300">
+                    <div class="form-control w-full">
+                        <label class="label py-1"><span class="label-text text-xs">Username</span></label>
+                        <input id="login-username" name="username" type="text" placeholder="username" class="input input-bordered input-sm sm:input-md w-full rounded-xl" required />
+                    </div>
+                    <div class="form-control w-full mt-2">
+                        <label class="label py-1"><span class="label-text text-xs">Password</span></label>
+                        <input id="login-password" name="password" type="password" placeholder="password" class="input input-bordered input-sm sm:input-md w-full rounded-xl" required />
+                    </div>
+                    <div class="card-actions justify-end mt-4 flex-col gap-2">
+                        <button id="password-login-btn" type="submit" class="btn btn-outline btn-primary w-full rounded-xl">Login with Password</button>
+                        <a href="/register" class="link link-hover text-xs text-center w-full opacity-70">Don't have an account? Register</a>
+                    </div>
+                </form>
+            </div>
+
+            <!-- Email 2FA Verification Step -->
+            <form id="twofactor-form" onsubmit="handleTwoFactorVerify(event)" class="hidden mt-2 space-y-3">
+                <p class="text-xs opacity-70 text-center">
+                    A 6-digit verification code has been sent to <strong id="twofactor-email"></strong>.
+                </p>
                 <div class="form-control w-full">
-                    <label class="label py-1"><span class="label-text text-xs">Username</span></label>
-                    <input id="login-username" name="username" type="text" placeholder="username" class="input input-bordered input-sm sm:input-md w-full rounded-xl" required />
+                    <label class="label py-1"><span class="label-text text-xs">Verification Code</span></label>
+                    <input id="twofactor-code" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="000000" class="input input-bordered w-full rounded-xl text-center tracking-[0.4em] font-mono text-lg" required />
                 </div>
-                <div class="form-control w-full mt-2">
-                    <label class="label py-1"><span class="label-text text-xs">Password</span></label>
-                    <input name="password" type="password" placeholder="password" class="input input-bordered input-sm sm:input-md w-full rounded-xl" required />
-                </div>
-                <div class="card-actions justify-end mt-4 flex-col gap-2">
-                    <button class="btn btn-outline btn-primary w-full rounded-xl">Login with Password</button>
-                    <a href="/register" class="link link-hover text-xs text-center w-full opacity-70">Don't have an account? Register</a>
+                <button id="twofactor-verify-btn" type="submit" class="btn btn-primary w-full rounded-xl">Verify &amp; Sign In</button>
+                <div class="flex items-center justify-between text-xs pt-1">
+                    <button id="twofactor-resend-btn" type="button" onclick="resendTwoFactorCode()" class="link link-hover opacity-70">Resend code</button>
+                    <button type="button" onclick="cancelTwoFactor()" class="link link-hover opacity-70">Back to login</button>
                 </div>
             </form>
         </div>
@@ -186,19 +208,186 @@
             }
         }
 
+        let currentChallengeId = null;
+        let resendTimer = null;
+
+        function showError(msg) {
+            document.getElementById('info-alert').classList.add('hidden');
+            document.getElementById('error-message').textContent = msg;
+            document.getElementById('error-alert').classList.remove('hidden');
+        }
+
+        function showInfo(msg) {
+            document.getElementById('error-alert').classList.add('hidden');
+            document.getElementById('info-message').textContent = msg;
+            document.getElementById('info-alert').classList.remove('hidden');
+        }
+
+        function clearAlerts() {
+            document.getElementById('error-alert').classList.add('hidden');
+            document.getElementById('info-alert').classList.add('hidden');
+        }
+
+        function enterTwoFactorStep(challengeId, maskedEmail) {
+            currentChallengeId = challengeId;
+            document.getElementById('twofactor-email').textContent = maskedEmail || 'your email';
+            document.getElementById('login-step').classList.add('hidden');
+            document.getElementById('twofactor-form').classList.remove('hidden');
+            const codeInput = document.getElementById('twofactor-code');
+            codeInput.value = '';
+            codeInput.focus();
+            startResendCooldown(60);
+        }
+
+        function cancelTwoFactor() {
+            currentChallengeId = null;
+            if (resendTimer) { clearInterval(resendTimer); resendTimer = null; }
+            document.getElementById('twofactor-form').classList.add('hidden');
+            document.getElementById('login-step').classList.remove('hidden');
+            clearAlerts();
+        }
+
+        function startResendCooldown(seconds) {
+            const btn = document.getElementById('twofactor-resend-btn');
+            if (!btn) return;
+            if (resendTimer) clearInterval(resendTimer);
+            let remaining = seconds;
+            btn.disabled = true;
+            btn.textContent = `Resend code (${remaining}s)`;
+            resendTimer = setInterval(() => {
+                remaining--;
+                if (remaining <= 0) {
+                    clearInterval(resendTimer);
+                    resendTimer = null;
+                    btn.disabled = false;
+                    btn.textContent = 'Resend code';
+                } else {
+                    btn.textContent = `Resend code (${remaining}s)`;
+                }
+            }, 1000);
+        }
+
+        async function readJsonSafe(res) {
+            const contentType = res.headers.get('content-type') || '';
+            return contentType.includes('application/json') ? await res.json().catch(() => null) : null;
+        }
+
+        function formatHttpError(res, data, fallback) {
+            if (data?.error) return data.error;
+            if (res.status === 429) return 'Too many attempts. Please wait a minute and try again.';
+            return `${fallback} (HTTP ${res.status})`;
+        }
+
+        async function handlePasswordLogin(event) {
+            event.preventDefault();
+            clearAlerts();
+            const form = event.target;
+            const btn = document.getElementById('password-login-btn');
+            const origText = btn.textContent;
+            btn.disabled = true;
+            btn.innerHTML = `<span class="loading loading-spinner loading-sm"></span> Signing in...`;
+
+            try {
+                const res = await fetch('/api/auth/login', {
+                    method: 'POST',
+                    headers: { 'Accept': 'application/json' },
+                    body: new FormData(form)
+                });
+                const data = await readJsonSafe(res);
+                if (!res.ok || !data) {
+                    showError(formatHttpError(res, data, 'Login failed.'));
+                    return;
+                }
+                if (data.requiresTwoFactor) {
+                    enterTwoFactorStep(data.challengeId, data.maskedEmail);
+                    return;
+                }
+                window.location.href = data.redirectUrl || '/';
+            } catch (err) {
+                showError('Network error. Please try again.');
+            } finally {
+                btn.disabled = false;
+                btn.textContent = origText;
+            }
+        }
+
+        async function handleTwoFactorVerify(event) {
+            event.preventDefault();
+            clearAlerts();
+            const code = document.getElementById('twofactor-code').value.trim();
+            if (!currentChallengeId || !code) return;
+
+            const btn = document.getElementById('twofactor-verify-btn');
+            const origText = btn.textContent;
+            btn.disabled = true;
+            btn.innerHTML = `<span class="loading loading-spinner loading-sm"></span> Verifying...`;
+
+            try {
+                const res = await fetch('/api/auth/login/verify-2fa', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ challengeId: currentChallengeId, code })
+                });
+                const data = await readJsonSafe(res);
+                if (!res.ok || !data) {
+                    showError(formatHttpError(res, data, 'Invalid verification code.'));
+                    return;
+                }
+                window.location.href = data.redirectUrl || '/';
+            } catch {
+                showError('Network error. Please try again.');
+            } finally {
+                btn.disabled = false;
+                btn.textContent = origText;
+            }
+        }
+
+        async function resendTwoFactorCode() {
+            if (!currentChallengeId) return;
+            clearAlerts();
+            const btn = document.getElementById('twofactor-resend-btn');
+            btn.disabled = true;
+            try {
+                const res = await fetch('/api/auth/login/resend-2fa', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ challengeId: currentChallengeId })
+                });
+                const data = await readJsonSafe(res);
+                if (!res.ok || !data) {
+                    showError(formatHttpError(res, data, 'Failed to resend code.'));
+                    if (data?.retryAfterSeconds > 0) startResendCooldown(data.retryAfterSeconds);
+                    else btn.disabled = false;
+                    return;
+                }
+                showInfo('A new verification code has been sent.');
+                startResendCooldown(60);
+            } catch {
+                showError('Network error. Please try again.');
+                btn.disabled = false;
+            }
+        }
+
         if (!window.PublicKeyCredential) {
             togglePasswordSection(true);
         }
 
-        const errParam = new URLSearchParams(window.location.search).get('error');
+        const params = new URLSearchParams(window.location.search);
+        const errParam = params.get('error');
         if (errParam === 'invalid') {
             togglePasswordSection(true);
-            document.getElementById('error-message').textContent = 'Invalid username or password.';
-            document.getElementById('error-alert').classList.remove('hidden');
+            showError('Invalid username or password.');
         } else if (errParam === 'disabled') {
             togglePasswordSection(true);
-            document.getElementById('error-message').textContent = 'This account has been disabled.';
-            document.getElementById('error-alert').classList.remove('hidden');
+            showError('This account has been disabled.');
+        } else if (errParam === '2fa_no_email') {
+            togglePasswordSection(true);
+            showError('Two-factor authentication is enabled, but no email address is configured.');
+        } else if (errParam === '2fa_send_failed') {
+            togglePasswordSection(true);
+            showError('Failed to send verification code email.');
+        } else if (params.get('twoFactor') === '1' && params.get('challengeId')) {
+            enterTwoFactorStep(params.get('challengeId'), params.get('email'));
         }
     </script>
 </body>

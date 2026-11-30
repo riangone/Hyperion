@@ -16,6 +16,8 @@ public class User
     
     [MaxLength(100)]
     public string Email { get; set; } = string.Empty;
+
+    public bool TwoFactorEnabled { get; set; } = false;
     
     public string DefaultProvider { get; set; } = string.Empty;
     
