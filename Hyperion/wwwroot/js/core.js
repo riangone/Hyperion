@@ -96,10 +96,11 @@ const SLIDE_DEFS = {
     'notes':    { label: 'Notes',    sidebarIdx: 3 },
     'files':    { label: 'Files',    sidebarIdx: 4 },
     'memory':   { label: 'Memory',   sidebarIdx: 5 },
-    'ops':      { label: 'Ops',      sidebarIdx: 6, adminOnly: true },
-    'settings': { label: 'Settings', sidebarIdx: 7 }
+    'projects': { label: 'Projects', sidebarIdx: 6, i18nKey: 'projects' },
+    'ops':      { label: 'Ops',      sidebarIdx: 7, adminOnly: true },
+    'settings': { label: 'Settings', sidebarIdx: 8 }
 };
-const SLIDE_ORDER = ['chat', 'sessions', 'todo', 'notes', 'files', 'memory', 'ops', 'settings'];
+const SLIDE_ORDER = ['chat', 'sessions', 'todo', 'notes', 'files', 'memory', 'projects', 'ops', 'settings'];
 let openSlideIds = ['chat'];
 
 function isAdminUser() {
@@ -272,6 +273,13 @@ function ensureSlideDataLoaded(slideId) {
                 el.dataset.loaded = 'true';
             }
         },
+        'projects': () => {
+            const el = document.getElementById('projects-list-container');
+            if (el && !el.dataset.loaded) {
+                htmx.trigger(el, 'loadProjects');
+                el.dataset.loaded = 'true';
+            }
+        },
         'ops': () => {
             if (typeof switchOpsTab === 'function') {
                 switchOpsTab(window.currentOpsTab || 'cli');
@@ -377,8 +385,69 @@ function renderUserProfile() {
     const dp = document.getElementById('default-provider-select');
     if (dp && currentUser?.defaultProvider) dp.value = currentUser.defaultProvider;
 
+    const emailInput = document.getElementById('settings-email-input');
+    if (emailInput) emailInput.value = currentUser?.email || '';
+    const tfaToggle = document.getElementById('settings-2fa-toggle');
+    if (tfaToggle) tfaToggle.checked = !!currentUser?.twoFactorEnabled;
+
     applyMenuVisibility();
     loadUserPasskeys();
+}
+
+async function saveTwoFactorSettings() {
+    const emailInput = document.getElementById('settings-email-input');
+    const tfaToggle = document.getElementById('settings-2fa-toggle');
+    const statusEl = document.getElementById('settings-2fa-status');
+    const btn = document.getElementById('settings-2fa-save-btn');
+    if (!emailInput || !tfaToggle) return;
+
+    if (btn) btn.disabled = true;
+    if (statusEl) {
+        statusEl.classList.add('hidden');
+        statusEl.classList.remove('text-error', 'text-success');
+    }
+
+    try {
+        const res = await fetch('/api/auth/2fa/settings', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+                email: emailInput.value.trim(),
+                twoFactorEnabled: tfaToggle.checked
+            })
+        });
+        const contentType = res.headers.get('content-type') || '';
+        const data = contentType.includes('application/json') ? await res.json().catch(() => null) : null;
+        if (!res.ok || !data) {
+            if (statusEl) {
+                if (res.status === 401 || res.redirected) {
+                    statusEl.textContent = 'Session expired. Please refresh and sign in again.';
+                } else {
+                    statusEl.textContent = data?.error || `Failed to save 2FA settings (HTTP ${res.status}).`;
+                }
+                statusEl.classList.add('text-error');
+                statusEl.classList.remove('hidden');
+            }
+            return;
+        }
+        if (currentUser) {
+            currentUser.email = data.email;
+            currentUser.twoFactorEnabled = data.twoFactorEnabled;
+        }
+        if (statusEl) {
+            statusEl.textContent = data.twoFactorEnabled ? 'Email 2FA is enabled.' : 'Settings saved.';
+            statusEl.classList.add('text-success');
+            statusEl.classList.remove('hidden');
+        }
+    } catch {
+        if (statusEl) {
+            statusEl.textContent = 'Network error while saving settings.';
+            statusEl.classList.add('text-error');
+            statusEl.classList.remove('hidden');
+        }
+    } finally {
+        if (btn) btn.disabled = false;
+    }
 }
 
 async function loadCurrentUser() {

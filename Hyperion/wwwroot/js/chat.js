@@ -445,7 +445,7 @@ const _chatWorkspace = {
         return stage;
     },
 
-    createTab(sessionId = null, initialTitle = null) {
+    createTab(sessionId = null, initialTitle = null, options = null) {
         if (sessionId) {
             const existing = this.tabs.find(t => t.sessionId === Number(sessionId));
             if (existing) {
@@ -461,6 +461,11 @@ const _chatWorkspace = {
         const tab = new WorkspaceTab(tabId, sessionId, initialTitle);
         if (!sessionId) {
             tab.provider = currentUser?.defaultProvider || 'antigravity';
+        }
+        if (options && options.projectId) {
+            tab.projectId = Number(options.projectId);
+            tab.projectName = options.projectName || '';
+            tab.projectPath = options.projectPath || '';
         }
         this.tabs.push(tab);
         this.activeTabId = tab.id;
@@ -1379,6 +1384,19 @@ function selectProject(id, name, path) {
     if (curPath) curPath.textContent = path;
     document.getElementById('selected-project-info')?.classList.remove('hidden');
     htmx.ajax('GET', `/api/chat/list?projectId=${id}`, '#project-chat-list');
+}
+
+function startProjectNewChat() {
+    if (!browsingProjectId) return;
+    const projectName = document.getElementById('current-project-name')?.textContent || '';
+    const projectPath = document.getElementById('current-project-path')?.textContent || '';
+    _chatWorkspace.createTab(null, null, {
+        projectId: browsingProjectId,
+        projectName,
+        projectPath
+    });
+    const inputEl = document.getElementById('chat-input');
+    if (inputEl) inputEl.focus();
 }
 
 function deselectProject() {

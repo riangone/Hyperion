@@ -2,7 +2,7 @@
 window.currentOpsTab = 'cli';
 
 function switchOpsTab(tab) {
-    const validTabs = ['cli', 'quota', 'projects', 'skills'];
+    const validTabs = ['cli', 'quota', 'skills'];
     if (!validTabs.includes(tab)) tab = 'cli';
     window.currentOpsTab = tab;
 
@@ -35,12 +35,6 @@ function switchOpsTab(tab) {
         if (quotaContainer && !quotaContainer.dataset.loaded) {
             htmx.trigger(quotaContainer, 'loadCliQuota');
             quotaContainer.dataset.loaded = 'true';
-        }
-    } else if (tab === 'projects') {
-        const projContainer = document.getElementById('projects-list-container');
-        if (projContainer && !projContainer.dataset.loaded) {
-            htmx.trigger(projContainer, 'loadProjects');
-            projContainer.dataset.loaded = 'true';
         }
     } else if (tab === 'skills') {
         const skillsContainer = document.getElementById('skills-list-container');

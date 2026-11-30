@@ -28,10 +28,10 @@
     <script src="/lib/marked.min.js"></script>
     <script src="translations.js?v=20261127c"></script>
     <script src="push-notifications.js?v=20261127"></script>
-    <link rel="stylesheet" href="/css/app.css?v=40e858a783f0">
-    <script src="/js/core.js?v=20261130s"></script>
+    <link rel="stylesheet" href="/css/app.css?v=20261130md">
+    <script src="/js/core.js?v=20261130t"></script>
     <script src="/js/chat.js?v=20261127f"></script>
-    <script src="/js/views.js?v=20261130"></script>
+    <script src="/js/views.js?v=20261130md"></script>
     <script src="/js/ops.js?v=20261127f"></script>
     <link rel="stylesheet" href="/css/app-late.css?v=4e6f470f">
 </head>
@@ -262,6 +262,47 @@
                         </div>
                     </div>
 
+                    <!-- Slide: Projects -->
+                    <div class="swiper-slide" data-slide-id="projects">
+                        <div class="shell-header">
+                            <div class="shell-badge"><span data-i18n="projects-title">Projects</span></div>
+                            <div class="right-actions flex items-center gap-1">
+                                <button onclick="project_modal.showModal()" class="btn btn-primary btn-xs rounded-xl gap-1" data-i18n-title="new-project">
+                                    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="w-4 h-4"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15" /></svg>
+                                    <span data-i18n="new-project">+ New</span>
+                                </button>
+                                <button onclick="closeSlide('projects')" class="btn btn-ghost btn-sm btn-circle opacity-60 hover:opacity-100" title="Close">
+                                    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="w-4 h-4"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" /></svg>
+                                </button>
+                            </div>
+                        </div>
+                        <div id="projects-panel" class="flex-1 overflow-y-auto custom-scrollbar">
+                            <div class="max-w-5xl mx-auto w-full p-4 md:p-6 space-y-4">
+                                <div id="projects-list-container" hx-get="/api/projects/list-html" hx-trigger="loadProjects" hx-target="#projects-list">
+                                    <div id="selected-project-info" class="hidden mb-6 p-6 bg-primary/10 border border-primary/20 rounded-2xl">
+                                        <div class="flex justify-between items-start">
+                                            <div>
+                                                <span class="text-xl font-bold text-primary" id="current-project-name">No Project</span>
+                                                <p class="text-sm opacity-60 mt-1" id="current-project-path"></p>
+                                            </div>
+                                            <button onclick="deselectProject()" class="btn btn-ghost btn-sm text-error">✕ Deselect</button>
+                                        </div>
+                                        <div class="mt-4 flex flex-wrap gap-2">
+                                            <button onclick="startProjectNewChat()" class="btn btn-primary btn-sm gap-1">
+                                                <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="w-4 h-4"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15" /></svg>
+                                                <span data-i18n="new-chat">New Chat</span>
+                                            </button>
+                                            <button onclick="openCurrentProjectSettings()" class="btn btn-outline btn-sm">Project Settings</button>
+                                        </div>
+                                        <div class="divider text-xs opacity-30 mt-6">Project History</div>
+                                        <div id="project-chat-list" class="flex flex-col gap-2"></div>
+                                    </div>
+                                    <div id="projects-list" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4"></div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
                     <!-- Slide 5: Ops & Workspace (Admin Only) -->
                     <div class="swiper-slide" data-slide-id="ops" data-admin-only="true">
                         <div class="shell-header">
@@ -273,12 +314,11 @@
                             </div>
                         </div>
                         <div id="ops-panel" class="flex flex-col flex-1 overflow-hidden">
-                            <!-- 4-tab bar -->
+                            <!-- 3-tab bar -->
                             <div class="px-4 py-2.5 border-b border-base-content/8 bg-base-100/80 shrink-0 overflow-x-auto no-scrollbar">
                                 <div class="tabs tabs-boxed bg-base-200 p-1 rounded-2xl w-fit mx-auto flex-nowrap gap-1">
                                     <button type="button" onclick="switchOpsTab('cli')" data-ops-tab="cli" class="tab tab-sm font-bold px-4 rounded-xl transition-all tab-active bg-primary text-primary-content whitespace-nowrap" data-i18n="cli">CLI Monitor</button>
                                     <button type="button" onclick="switchOpsTab('quota')" data-ops-tab="quota" class="tab tab-sm font-bold px-4 rounded-xl transition-all whitespace-nowrap" data-i18n="cli-quota">CLI Quota</button>
-                                    <button type="button" onclick="switchOpsTab('projects')" data-ops-tab="projects" class="tab tab-sm font-bold px-4 rounded-xl transition-all whitespace-nowrap" data-i18n="projects">Projects</button>
                                     <button type="button" onclick="switchOpsTab('skills')" data-ops-tab="skills" class="tab tab-sm font-bold px-4 rounded-xl transition-all whitespace-nowrap" data-i18n="skills">Skills</button>
                                 </div>
                             </div>
@@ -327,37 +367,7 @@
                                 </div>
                             </div>
 
-                            <!-- Tab 3: Projects -->
-                            <div id="ops-tab-projects" class="hidden flex-1 overflow-y-auto custom-scrollbar">
-                                <div class="max-w-5xl mx-auto w-full p-4 md:p-6 space-y-4">
-                                    <div class="flex items-center justify-between">
-                                        <h3 class="text-xs font-black uppercase tracking-widest opacity-60" data-i18n="projects-title">Projects</h3>
-                                        <button onclick="project_modal.showModal()" class="btn btn-primary btn-xs rounded-xl gap-1" data-i18n-title="new-project">
-                                            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="w-4 h-4"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15" /></svg>
-                                            <span data-i18n="new-project">+ New</span>
-                                        </button>
-                                    </div>
-                                    <div id="projects-list-container" hx-get="/api/projects/list-html" hx-trigger="loadProjects" hx-target="#projects-list">
-                                        <div id="selected-project-info" class="hidden mb-6 p-6 bg-primary/10 border border-primary/20 rounded-2xl">
-                                            <div class="flex justify-between items-start">
-                                                <div>
-                                                    <span class="text-xl font-bold text-primary" id="current-project-name">No Project</span>
-                                                    <p class="text-sm opacity-60 mt-1" id="current-project-path"></p>
-                                                </div>
-                                                <button onclick="deselectProject()" class="btn btn-ghost btn-sm text-error">✕ Deselect</button>
-                                            </div>
-                                            <div class="mt-4 flex gap-2">
-                                                <button onclick="openCurrentProjectSettings()" class="btn btn-primary btn-sm">Project Settings</button>
-                                            </div>
-                                            <div class="divider text-xs opacity-30 mt-6">Project History</div>
-                                            <div id="project-chat-list" class="flex flex-col gap-2"></div>
-                                        </div>
-                                        <div id="projects-list" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4"></div>
-                                    </div>
-                                </div>
-                            </div>
-
-                            <!-- Tab 4: Skills -->
+                            <!-- Tab 3: Skills -->
                             <div id="ops-tab-skills" class="hidden flex-1 overflow-y-auto custom-scrollbar">
                                 <div class="max-w-5xl mx-auto w-full p-4 md:p-6 space-y-4">
                                     <div class="flex items-center justify-between">
@@ -456,6 +466,25 @@
                                         <div id="passkeys-list-container" class="space-y-2">
                                             <div class="text-xs opacity-50 py-2">Loading passkeys...</div>
                                         </div>
+                                    </section>
+
+                                    <section class="settings-card space-y-4">
+                                        <div>
+                                            <div class="settings-section-title">Email &amp; Two-Factor Authentication (2FA)</div>
+                                            <p class="text-xs opacity-60 mt-1">Require a 6-digit email verification code when signing in with username and password.</p>
+                                        </div>
+                                        <div class="form-control w-full max-w-md">
+                                            <label class="label py-1"><span class="label-text text-xs">Email Address</span></label>
+                                            <input id="settings-email-input" type="email" placeholder="you@example.com" class="input input-bordered input-sm w-full rounded-xl" />
+                                        </div>
+                                        <div class="flex items-center justify-between max-w-md">
+                                            <label class="label cursor-pointer gap-3 p-0">
+                                                <input id="settings-2fa-toggle" type="checkbox" class="toggle toggle-primary toggle-sm" />
+                                                <span class="label-text text-sm">Enable Email 2FA on password login</span>
+                                            </label>
+                                            <button id="settings-2fa-save-btn" type="button" onclick="saveTwoFactorSettings()" class="btn btn-primary btn-sm rounded-xl">Save</button>
+                                        </div>
+                                        <p id="settings-2fa-status" class="text-xs opacity-60 hidden"></p>
                                     </section>
 
                                     <section class="settings-card space-y-4">

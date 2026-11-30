@@ -310,6 +310,74 @@ function deleteEntry(path, isDirectory) {
         .catch(console.error);
 }
 
+let _mermaidLoadPromise = null;
+function loadMermaid() {
+    if (typeof window.mermaid !== 'undefined') return Promise.resolve(window.mermaid);
+    if (_mermaidLoadPromise) return _mermaidLoadPromise;
+    _mermaidLoadPromise = new Promise((resolve, reject) => {
+        const script = document.createElement('script');
+        script.src = '/lib/mermaid.min.js';
+        script.async = true;
+        script.onload = () => resolve(window.mermaid);
+        script.onerror = (err) => {
+            _mermaidLoadPromise = null;
+            reject(err);
+        };
+        document.head.appendChild(script);
+    });
+    return _mermaidLoadPromise;
+}
+
+function isDarkThemeActive() {
+    const theme = (document.documentElement.getAttribute('data-theme') || '').toLowerCase();
+    return ['dark', 'synthwave', 'halloween', 'forest', 'black', 'luxury', 'dracula', 'night', 'coffee', 'dim', 'sunset', 'business'].includes(theme);
+}
+
+let _mermaidRenderSeq = 0;
+async function renderMermaidBlocks(container) {
+    const codeBlocks = container.querySelectorAll('pre > code.language-mermaid');
+    if (!codeBlocks.length) return;
+
+    let mermaid;
+    try {
+        mermaid = await loadMermaid();
+    } catch (e) {
+        console.error('Failed to load mermaid.js:', e);
+        return;
+    }
+
+    mermaid.initialize({
+        startOnLoad: false,
+        theme: isDarkThemeActive() ? 'dark' : 'default',
+        securityLevel: 'loose',
+        fontFamily: 'inherit'
+    });
+
+    for (const codeEl of codeBlocks) {
+        const preEl = codeEl.parentElement;
+        if (!preEl) continue;
+        const graphDef = (codeEl.textContent || '').trim();
+        if (!graphDef) continue;
+
+        const wrapper = document.createElement('div');
+        wrapper.className = 'mermaid-diagram';
+        const id = `file-mermaid-${Date.now()}-${++_mermaidRenderSeq}`;
+
+        try {
+            const { svg, bindFunctions } = await mermaid.render(id, graphDef);
+            wrapper.innerHTML = svg;
+            if (typeof bindFunctions === 'function') bindFunctions(wrapper);
+            preEl.replaceWith(wrapper);
+        } catch (err) {
+            console.warn('Mermaid render failed, keeping source:', err);
+            const errNote = document.createElement('div');
+            errNote.className = 'text-[11px] text-warning mb-1 font-sans';
+            errNote.textContent = 'Mermaid syntax could not be rendered; showing source:';
+            preEl.parentElement?.insertBefore(errNote, preEl);
+        }
+    }
+}
+
 function renderFileMarkdownPreview() {
     const previewEl = document.getElementById('file-md-preview');
     const codeEl = document.getElementById('file-code-element');
@@ -320,8 +388,9 @@ function renderFileMarkdownPreview() {
             ? marked.parse(raw || '*Empty file*')
             : escapeHtml(raw || '');
         if (window.hljs) {
-            previewEl.querySelectorAll('pre code').forEach(el => hljs.highlightElement(el));
+            previewEl.querySelectorAll('pre code:not(.language-mermaid)').forEach(el => hljs.highlightElement(el));
         }
+        renderMermaidBlocks(previewEl);
     } catch (e) {
         console.error('Failed to render markdown preview:', e);
         previewEl.innerHTML = '<div class="alert alert-error text-xs">Failed to render Markdown preview.</div>';
