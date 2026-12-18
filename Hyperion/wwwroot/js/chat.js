@@ -660,6 +660,13 @@ function syncActiveSessionFromDom() {
     } else if (prov) {
         updateChatProviderBadge(prov);
     }
+
+    if (typeof updateChatGitToolbar === 'function') {
+        const pid = activeChatBox?.dataset.projectId || '';
+        const wtPath = activeChatBox?.dataset.worktreePath || '';
+        const wtBranch = activeChatBox?.dataset.worktreeBranch || '';
+        updateChatGitToolbar(sid, pid, wtPath, wtBranch);
+    }
 }
 
 async function changeSessionProvider(provider) {
@@ -1235,28 +1242,39 @@ async function sendMessageStream(fd, targetTab = null) {
 
     const b = list?.querySelector('#' + id + ' .content-body') || document.getElementById(id)?.querySelector('.content-body');
     if (b) b.dataset.rendered = 'true';
+    const rid = fd.get('clientRequestId') || '';
     let acc = '';
+    let reconnecting = false;
 
-    try {
-        const r = await fetch('/api/chat/stream', { method: 'POST', body: fd });
-        if (!r.ok || !r.body) throw new Error('stream failed');
-        const sid = r.headers.get('X-Session-Id');
-        if (sid && tab) {
-            tab.sessionId = Number(sid);
-            const stageBox = stage?.querySelector('[data-session-id]');
-            if (stageBox) stageBox.dataset.sessionId = sid;
-            if (_chatWorkspace.activeTabId === tab.id) {
-                const sidInput = document.getElementById('session-id-input');
-                if (sidInput) sidInput.value = sid;
-                document.getElementById('delete-current-chat-btn')?.classList.remove('hidden');
-            }
+    const render = () => {
+        if (!b) return;
+        let html = acc ? formatThinkingBlocks(marked.parse(acc)) : '';
+        if (reconnecting) html += `<div class="flex items-center gap-2 text-xs opacity-70 mt-2"><span class="loading loading-dots loading-xs"></span><span>${escapeHtml(i18n('stream-reconnecting'))}</span></div>`;
+        b.innerHTML = html;
+    };
+
+    const applySessionId = (sid) => {
+        if (!sid || !tab) return;
+        tab.sessionId = Number(sid);
+        const stageBox = stage?.querySelector('[data-session-id]');
+        if (stageBox) stageBox.dataset.sessionId = sid;
+        if (_chatWorkspace.activeTabId === tab.id) {
+            const sidInput = document.getElementById('session-id-input');
+            if (sidInput) sidInput.value = sid;
+            document.getElementById('delete-current-chat-btn')?.classList.remove('hidden');
         }
+    };
+
+    // Reads SSE frames. Returns 'done' / 'error' when the server sent a terminal frame,
+    // 'eof' when the connection ended without one (cut by proxy / network). Throws on read failure.
+    const consume = async (r) => {
+        applySessionId(r.headers.get('X-Session-Id'));
         const re = r.body.getReader();
         const de = new TextDecoder();
         let buffer = '';
         while (true) {
             const { done, value } = await re.read();
-            if (done) break;
+            if (done) return 'eof';
             buffer += de.decode(value, { stream: true });
             const lines = buffer.split('\n');
             buffer = lines.pop() ?? '';
@@ -1266,24 +1284,91 @@ async function sendMessageStream(fd, targetTab = null) {
                 if (d.startsWith('[DONE')) {
                     const m = d.match(/^\[DONE:(\d+):(\d+):(\d+)\]$/);
                     if (m) updateTokenInfo(id, +m[1], +m[2]);
-                    if (b) b.innerHTML = formatThinkingBlocks(marked.parse(acc));
+                    reconnecting = false;
+                    render();
+                    return 'done';
                 } else if (d.startsWith('[ERROR:')) {
                     if (b) b.innerHTML = `<span class="text-error">${escapeHtml(d.slice(7, -1))}</span>`;
+                    return 'error';
                 } else {
                     acc += d.replace(/\\n/g, '\n').replace(/\\r/g, '\r');
-                    if (b) {
-                        b.innerHTML = formatThinkingBlocks(marked.parse(acc));
-                        if (_chatWorkspace.activeTabId === tab?.id) scrollToBottom();
-                    }
+                    reconnecting = false;
+                    render();
+                    if (_chatWorkspace.activeTabId === tab?.id) scrollToBottom();
                 }
             }
         }
-        _lastFailedStream = null;
-    } catch (err) {
-        console.error('Stream error:', err);
+    };
+
+    const showFatal = () => {
         _lastFailedStream = { fd, tab };
         if (b) b.innerHTML = `<div class="flex items-center gap-2 text-error"><span>${escapeHtml(i18n('request-error'))}</span><button type="button" onclick="retryLastStream('${id}')" class="btn btn-xs btn-outline btn-error">Retry</button></div>`;
+    };
+
+    let outcome = 'eof';
+    let initialStatus = 0;
+    try {
+        const r = await fetch('/api/chat/stream', { method: 'POST', body: fd });
+        initialStatus = r.status;
+        if (r.ok && r.body) outcome = await consume(r);
+    } catch (err) {
+        console.warn('Stream interrupted, will try to resume:', err);
     }
+    if (initialStatus === 401 || initialStatus === 403) { showFatal(); return; }
+
+    // The server keeps generating after a disconnect. Reattach (replay-only, never re-runs) instead of failing.
+    const deadline = Date.now() + 60 * 60 * 1000;
+    let delay = 1000;
+    while (outcome === 'eof' && rid && Date.now() < deadline) {
+        if (tab && !_chatWorkspace.getTab(tab.id)) return; // tab closed
+        reconnecting = true;
+        render();
+        await _waitForReconnectChance(delay);
+        delay = Math.min(delay * 2, 15000);
+        let r;
+        try {
+            r = await fetch(`/api/chat/stream/resume?rid=${encodeURIComponent(rid)}`, { cache: 'no-store' });
+        } catch { continue; } // still offline
+        if (r.status === 404) {
+            // Nothing in flight: the reply finished (saved in DB) or the service restarted (saved with a notice).
+            if (tab?.sessionId && _chatWorkspace.getTab(tab.id)) {
+                await _chatWorkspace.loadSessionContent(tab, tab.sessionId);
+                _lastFailedStream = null;
+                return;
+            }
+            break;
+        }
+        if (r.status === 401 || r.status === 403) break;
+        if (!r.ok || !r.body) continue;
+        acc = '';
+        delay = 1000;
+        try {
+            outcome = await consume(r);
+        } catch (err) {
+            console.warn('Resumed stream interrupted again:', err);
+            outcome = 'eof';
+        }
+    }
+
+    if (outcome === 'eof') { showFatal(); return; }
+    _lastFailedStream = null;
+}
+
+// Resolve after `ms`, or earlier when the page becomes visible again / the network comes back.
+function _waitForReconnectChance(ms) {
+    return new Promise(resolve => {
+        let timer;
+        const finish = () => {
+            clearTimeout(timer);
+            document.removeEventListener('visibilitychange', onVis);
+            window.removeEventListener('online', finish);
+            resolve();
+        };
+        const onVis = () => { if (document.visibilityState === 'visible') finish(); };
+        timer = setTimeout(finish, ms);
+        document.addEventListener('visibilitychange', onVis);
+        window.addEventListener('online', finish);
+    });
 }
 
 // === Attachments ===

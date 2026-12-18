@@ -32,6 +32,32 @@ public class CliQuotaServiceTests
     }
 
     [Fact]
+    public void ParseClaudeUsage_HandlesElapsedWindowSegmentBeforeResets()
+    {
+        const string text = """
+            You are currently using your subscription to power your Claude Code usage
+
+            Current session: 66% used · 1h 48m of 5h · resets Dec 16, 12:30am (Asia/Tokyo)
+            Current week (all models): 38% used · day 2 of 7 · resets Dec 21, 7am (Asia/Tokyo)
+            Current week (Sonnet only): 12% used · day 2 of 7
+            """;
+        var snap = CliQuotaService.ParseClaudeUsage(text, Now);
+
+        Assert.Equal("ok", snap.Status);
+        Assert.Equal("subscription", snap.Plan);
+        Assert.Equal(3, snap.Windows.Count);
+        Assert.Equal("Current session", snap.Windows[0].Name);
+        Assert.Equal(66, snap.Windows[0].UsedPercent);
+        Assert.Equal("Dec 16, 12:30am (Asia/Tokyo)", snap.Windows[0].ResetsText);
+        Assert.Equal("Current week (all models)", snap.Windows[1].Name);
+        Assert.Equal(38, snap.Windows[1].UsedPercent);
+        Assert.Equal("Dec 21, 7am (Asia/Tokyo)", snap.Windows[1].ResetsText);
+        Assert.Equal("Current week (Sonnet only)", snap.Windows[2].Name);
+        Assert.Equal(12, snap.Windows[2].UsedPercent);
+        Assert.Null(snap.Windows[2].ResetsText);
+    }
+
+    [Fact]
     public void ParseClaudeUsage_NoWindows_ReportsAuthRequiredOnLoginHint()
     {
         var snap = CliQuotaService.ParseClaudeUsage("Invalid API key · Please run /login", Now);

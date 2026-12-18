@@ -26,13 +26,14 @@
     <link rel="stylesheet" href="/lib/swiper-bundle.min.css" />
     <script src="/lib/swiper-bundle.min.js"></script>
     <script src="/lib/marked.min.js"></script>
-    <script src="translations.js?v=20261127c"></script>
+    <script src="translations.js?v=20261130a"></script>
     <script src="push-notifications.js?v=20261127"></script>
     <link rel="stylesheet" href="/css/app.css?v=20261130md">
     <script src="/js/core.js?v=20261130t"></script>
-    <script src="/js/chat.js?v=20261127f"></script>
+    <script src="/js/chat.js?v=20261217a"></script>
     <script src="/js/views.js?v=20261130md"></script>
     <script src="/js/ops.js?v=20261127f"></script>
+    <script src="/js/git-review.js?v=20261217a"></script>
     <link rel="stylesheet" href="/css/app-late.css?v=4e6f470f">
 </head>
 <body class="bg-base-200">
@@ -58,6 +59,16 @@
                                 <div id="chat-provider-badge" class="hidden items-center gap-1.5 px-2 py-1 rounded-lg bg-base-200 border border-base-content/8 text-[10px] font-bold opacity-70 ml-1">
                                     <span class="provider-status-dot"></span>
                                     <span id="chat-provider-name">gemini</span>
+                                </div>
+                                <div id="chat-git-toolbar" class="hidden items-center gap-1 ml-1">
+                                    <button id="chat-worktree-btn" type="button" onclick="onWorktreeButtonClick()" class="btn btn-ghost btn-xs rounded-lg gap-1 border border-base-content/10 text-[11px]" title="Git Worktree">
+                                        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.8" stroke="currentColor" class="w-3.5 h-3.5"><path stroke-linecap="round" stroke-linejoin="round" d="M7.5 21 3 16.5m0 0L7.5 12M3 16.5h13.5m0-13.5L21 7.5m0 0L16.5 12M21 7.5H7.5" /></svg>
+                                        <span id="chat-worktree-label" class="max-w-[120px] truncate">Worktree</span>
+                                    </button>
+                                    <button id="chat-diff-btn" type="button" onclick="openGitReviewModal()" class="btn btn-ghost btn-xs rounded-lg gap-1 border border-base-content/10 text-[11px]" title="Git Diff & Inline Review">
+                                        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.8" stroke="currentColor" class="w-3.5 h-3.5"><path stroke-linecap="round" stroke-linejoin="round" d="M17.25 6.75 22.5 12l-5.25 5.25m-10.5 0L1.5 12l5.25-5.25m7.5-3-4.5 16.5" /></svg>
+                                        <span>Diff</span>
+                                    </button>
                                 </div>
                             </div>
                             <div class="right-actions flex items-center gap-1">

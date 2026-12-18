@@ -70,6 +70,7 @@ public static class ServiceExtensions
         services.AddScoped<MemorySearchService>();
         services.AddScoped<MemoryConsolidationService>(); // fire-and-forget用にScopedのまま
         services.AddScoped<ProjectService>();
+        services.AddSingleton<GitWorktreeService>();
         services.AddScoped<SessionMemoryService>();
         services.AddSingleton<SkillManagerService>();
         services.AddScoped<AiPromptService>();

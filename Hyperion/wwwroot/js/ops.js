@@ -341,3 +341,51 @@ async function createSkill() {
         console.error(e);
     }
 }
+
+function editDbSkill(id) {
+    const kw = document.getElementById(`db-kw-${id}`);
+    const desc = document.getElementById(`db-desc-${id}`);
+    const editBtn = document.getElementById(`btn-db-edit-${id}`);
+    const saveBtn = document.getElementById(`btn-db-save-${id}`);
+    if (kw) kw.removeAttribute('readonly');
+    if (desc) { desc.removeAttribute('readonly'); desc.focus(); }
+    if (editBtn) editBtn.classList.add('hidden');
+    if (saveBtn) saveBtn.classList.remove('hidden');
+}
+
+async function saveDbSkill(id) {
+    const kw = document.getElementById(`db-kw-${id}`);
+    const desc = document.getElementById(`db-desc-${id}`);
+    const fd = new FormData();
+    fd.append('triggerKeywords', kw ? kw.value : '');
+    fd.append('description', desc ? desc.value : '');
+    try {
+        const r = await fetch(`/api/skills/db/${id}/update`, { method: 'POST', body: fd });
+        if (r.ok) loadPanelData('skills-panel');
+    } catch (e) { console.error(e); }
+}
+
+async function approveDbSkill(id) {
+    try {
+        const r = await fetch(`/api/skills/db/${id}/approve`, { method: 'POST' });
+        if (r.ok) loadPanelData('skills-panel');
+    } catch (e) { console.error(e); }
+}
+
+async function toggleDbSkill(id) {
+    try {
+        const r = await fetch(`/api/skills/db/${id}/toggle`, { method: 'POST' });
+        if (r.ok) loadPanelData('skills-panel');
+    } catch (e) { console.error(e); }
+}
+
+async function deleteDbSkill(id) {
+    if (!confirm('Delete this skill?')) return;
+    try {
+        const r = await fetch(`/api/skills/db/${id}`, { method: 'DELETE' });
+        if (r.ok) {
+            const el = document.getElementById(`db-skill-${id}`);
+            if (el) el.remove();
+        }
+    } catch (e) { console.error(e); }
+}

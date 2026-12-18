@@ -103,6 +103,21 @@ public static class ChatEndpoints
             return Results.Content(html, "text/html");
         });
 
+        group.MapGet("/chat/search", async ([FromQuery] string? q, [FromQuery] int? limit, [FromQuery] int? excludeSessionId, MemorySearchService searchService, ClaimsPrincipal user) => {
+            var userId = int.Parse(user.FindFirstValue(ClaimTypes.NameIdentifier)!);
+            if (string.IsNullOrWhiteSpace(q)) return Results.Ok(Array.Empty<object>());
+            var hits = await searchService.SearchChatHistoryAsync(q, userId, excludeSessionId, Math.Clamp(limit ?? 10, 1, 50));
+            return Results.Ok(hits.Select(h => new {
+                sessionId = h.SessionId,
+                sessionTitle = h.SessionTitle,
+                messageId = h.MessageId,
+                isAi = h.IsAi,
+                snippet = h.Snippet,
+                timestamp = h.Timestamp,
+                score = h.Score
+            }));
+        });
+
         group.MapGet("/chat/sessions", async (int? limit, string? q, AppDbContext db, ClaimsPrincipal user) => {
             var userId = int.Parse(user.FindFirstValue(ClaimTypes.NameIdentifier)!);
             var take = Math.Clamp(limit ?? 30, 1, 200);
@@ -124,10 +139,15 @@ public static class ChatEndpoints
             return Results.Ok(sessions);
         });
 
-        group.MapDelete("/chat/{id}", async (int id, AppDbContext db, ClaimsPrincipal user) => {
+        group.MapDelete("/chat/{id}", async (int id, AppDbContext db, GitWorktreeService gitService, ClaimsPrincipal user) => {
             var userId = int.Parse(user.FindFirstValue(ClaimTypes.NameIdentifier)!);
-            var session = await db.ChatSessions.FirstOrDefaultAsync(s => s.Id == id && s.UserId == userId);
+            var session = await db.ChatSessions.Include(s => s.Project).FirstOrDefaultAsync(s => s.Id == id && s.UserId == userId);
             if (session != null) {
+                if (!string.IsNullOrWhiteSpace(session.WorktreePath) && !string.IsNullOrWhiteSpace(session.Project?.RootPath)) {
+                    try {
+                        await gitService.RemoveWorktreeAsync(session.Project.RootPath, session.WorktreePath, session.BranchName, deleteBranch: false);
+                    } catch { /* best-effort cleanup */ }
+                }
                 db.ChatSessions.Remove(session);
                 await db.SaveChangesAsync();
             }
@@ -175,9 +195,11 @@ public static class ChatEndpoints
             var projectIdAttr = session.ProjectId?.ToString() ?? "";
             var projectNameAttr = System.Net.WebUtility.HtmlEncode(session.Project?.Name ?? "");
             var projectPathAttr = System.Net.WebUtility.HtmlEncode(session.Project?.RootPath ?? "");
+            var worktreePathAttr = System.Net.WebUtility.HtmlEncode(session.WorktreePath ?? "");
+            var worktreeBranchAttr = System.Net.WebUtility.HtmlEncode(session.BranchName ?? "");
             var agentNameAttr = System.Net.WebUtility.HtmlEncode(lastAgentName);
 
-            return Results.Content($@"<div id='chat-box' data-session-id='{id}' data-provider='{session.PreferredProvider}' data-title='{System.Net.WebUtility.HtmlEncode(session.Title)}' data-project-id='{projectIdAttr}' data-project-name='{projectNameAttr}' data-project-path='{projectPathAttr}' data-agent-name='{agentNameAttr}' class='flex-1 overflow-y-auto p-4 md:p-6 space-y-8 custom-scrollbar'>
+            return Results.Content($@"<div id='chat-box' data-session-id='{id}' data-provider='{session.PreferredProvider}' data-title='{System.Net.WebUtility.HtmlEncode(session.Title)}' data-project-id='{projectIdAttr}' data-project-name='{projectNameAttr}' data-project-path='{projectPathAttr}' data-worktree-path='{worktreePathAttr}' data-worktree-branch='{worktreeBranchAttr}' data-agent-name='{agentNameAttr}' class='flex-1 overflow-y-auto p-4 md:p-6 space-y-8 custom-scrollbar'>
                 {loadMoreBtn}
                 <div id='message-list' class='space-y-8'>
                     {messagesHtml}
@@ -423,6 +445,21 @@ public static class ChatEndpoints
             return Results.Ok();
         }).DisableAntiforgery();
 
+        // Reattach to a stream whose connection dropped (mobile background, network switch, proxy cut).
+        // Replay-only: never starts a generation. 404 = nothing in flight (finished >2 min ago or the service restarted),
+        // in which case the client reloads the session from the DB.
+        group.MapGet("/chat/stream/resume", async (string? rid, HttpContext context, InFlightChatRegistry inFlight, ClaimsPrincipal user) => {
+            if (string.IsNullOrWhiteSpace(rid) || rid.Length > 100) return Results.BadRequest();
+            var userId = int.Parse(user.FindFirstValue(ClaimTypes.NameIdentifier)!);
+            var key = InFlightChatRegistry.BuildKey(userId, rid, null, "", null);
+            if (!inFlight.TryGet(key, out var entry) || entry == null) return Results.NotFound();
+            context.Response.Headers.Append("Content-Type", "text/event-stream");
+            context.Response.Headers.Append("Cache-Control", "no-cache");
+            context.Response.Headers.Append("X-Accel-Buffering", "no");
+            await ReplayInFlightAsync(context, entry);
+            return Results.Empty;
+        });
+
         group.MapPost("/chat/stream", async (HttpContext context, AppDbContext db, AiService ai,
             MemoryConsolidationService consolidation, AttachmentService attachmentSvc, InFlightChatRegistry inFlight,
             ShutdownCoordinator shutdown, ClaimsPrincipal user) => {
@@ -458,13 +495,7 @@ public static class ChatEndpoints
             var clientRequestId = form["clientRequestId"].ToString();
             var inFlightKey = InFlightChatRegistry.BuildKey(userId, clientRequestId, sessionIdStr, content, form["attachmentIds"].ToString());
             if (!inFlight.TryBegin(inFlightKey, out var inFlightEntry)) {
-                if (inFlightEntry.SessionId is int dupSid) context.Response.Headers.Append("X-Session-Id", dupSid.ToString());
-                try {
-                    await foreach (var frame in inFlightEntry.ReplayAsync(context.RequestAborted)) {
-                        await context.Response.WriteAsync(frame);
-                        await context.Response.Body.FlushAsync();
-                    }
-                } catch (Exception) { /* 再送側のクライアント切断 */ }
+                await ReplayInFlightAsync(context, inFlightEntry);
                 return;
             }
 
@@ -909,6 +940,30 @@ public static class ChatEndpoints
             if (!jobs.Acknowledge(userId, jobId)) return Results.NotFound();
             return Results.Ok(new { jobId, acknowledged = true });
         }).DisableAntiforgery();
+    }
+
+    /// <summary>
+    /// Stream an in-flight generation's SSE frames (from the start) to this request, with keep-alive pings
+    /// while the generation is quiet so proxies and mobile browsers do not drop the replay connection.
+    /// </summary>
+    private static async Task ReplayInFlightAsync(HttpContext context, InFlightChat entry)
+    {
+        if (entry.SessionId is int sid) context.Response.Headers.Append("X-Session-Id", sid.ToString());
+        var ct = context.RequestAborted;
+        try {
+            await using var frames = entry.ReplayAsync(ct).GetAsyncEnumerator(ct);
+            while (true) {
+                var next = frames.MoveNextAsync().AsTask();
+                while (await Task.WhenAny(next, Task.Delay(15000, ct)) != next) {
+                    ct.ThrowIfCancellationRequested();
+                    await context.Response.WriteAsync(": ping\n\n", ct);
+                    await context.Response.Body.FlushAsync(ct);
+                }
+                if (!await next) break;
+                await context.Response.WriteAsync(frames.Current, ct);
+                await context.Response.Body.FlushAsync(ct);
+            }
+        } catch (Exception) { /* replaying client disconnected */ }
     }
 
     private static async Task TrySendInterruptedPushAsync(WebPushService? webPush, int userId, int sessionId, string text)

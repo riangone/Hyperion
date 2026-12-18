@@ -32,6 +32,21 @@ public class InFlightChatRegistryTests
     }
 
     [Fact]
+    public void TryGet_FindsInFlightByRequestId_WithoutCreating_AndIsUserScoped()
+    {
+        var reg = new InFlightChatRegistry(TimeSpan.FromMinutes(2));
+        var ownerKey = InFlightChatRegistry.BuildKey(1, "req-9", "515", "长任务", "");
+        Assert.False(reg.TryGet(ownerKey, out _));
+        reg.TryBegin(ownerKey, out var owner);
+
+        // The resume endpoint rebuilds the key from (user, rid) only.
+        Assert.True(reg.TryGet(InFlightChatRegistry.BuildKey(1, "req-9", null, "", null), out var found));
+        Assert.Same(owner, found);
+        Assert.False(reg.TryGet(InFlightChatRegistry.BuildKey(2, "req-9", null, "", null), out _));
+        Assert.False(reg.TryGet(InFlightChatRegistry.BuildKey(1, "req-unknown", null, "", null), out _));
+    }
+
+    [Fact]
     public void CompletedWithRequestId_IsRetained_SoLateReplayGetsResult()
     {
         var reg = new InFlightChatRegistry(TimeSpan.FromMinutes(2));

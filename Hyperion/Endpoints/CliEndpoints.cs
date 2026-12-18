@@ -278,7 +278,7 @@ public static class CliEndpoints
                         <span class='opacity-80'>{E(w.Name)}</span>
                         <span class='font-mono text-primary'>剩余 {remPct:0.#}% <span class='text-[10px] font-normal opacity-50'>(已用 {pct:0.#}%{count})</span></span>
                     </div>
-                    <progress class='progress {cls} h-2 w-full' value='{pct.ToString(CultureInfo.InvariantCulture)}' max='100'></progress>
+                    <progress class='progress {cls} h-2 w-full' value='{remPct.ToString(CultureInfo.InvariantCulture)}' max='100'></progress>
                     {(reset != "" ? $"<div class='text-[9px] font-mono opacity-50 text-right'>{reset}</div>" : "")}
                 </div>";
             }

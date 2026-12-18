@@ -10,6 +10,8 @@ public class ChatSession
     public string Title { get; set; } = "New Chat";
     public string PreferredProvider { get; set; } = string.Empty;
     public bool PlanModeEnabled { get; set; }
+    public string? WorktreePath { get; set; }
+    public string? BranchName { get; set; }
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
     public DateTime UpdatedAt { get; set; } = DateTime.UtcNow;
     public List<Message> Messages { get; set; } = new();

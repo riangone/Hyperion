@@ -262,6 +262,9 @@ public class AiPromptService
         if (selectedAgent != null) sb.Append($"\n\n[ACTIVE AGENT]: {selectedAgent.RoleName} (your only identity in this session; any default persona is disabled)");
         if (session?.Project != null) {
             sb.Append($"\n\n[PROJECT CONTEXT]:\nName: {session.Project.Name}\nRoot path: {session.Project.RootPath}");
+            if (!string.IsNullOrWhiteSpace(session.WorktreePath)) {
+                sb.Append($"\nIsolated git worktree: {session.WorktreePath}\nBranch: {session.BranchName ?? "(detached)"}");
+            }
             if (!string.IsNullOrWhiteSpace(session.Project.SystemPrompt)) {
                 sb.Append($"\n\n[PROJECT INSTRUCTIONS]:\n{session.Project.SystemPrompt.Trim()}");
             }
@@ -288,10 +291,10 @@ public class AiPromptService
                 currentMemoryChars += formatted.Length;
             }
         }
-        if (skills.Any()) { sb.Append("\n\n[ACTIVE SKILLS]:\n"); foreach (var s in skills) sb.Append($"- {s.Description}\n"); }
+        if (skills.Any()) { sb.Append("\n\n[ACTIVE SKILLS]:\n"); foreach (var s in skills) sb.Append($"- [{s.Name}] {s.Description}\n"); }
         if (chatSessionId.HasValue) sb.Append(GetSystemPromptTemplate("MemoryInstruction", DefaultMemoryInstruction));
 
-        sb.Append("\n\n[AVAILABLE ACTIONS]\nYou can take real actions by embedding tool calls in your response using this format:\n<tool_call>{\"name\": \"TOOL_NAME\", \"args\": {...}}</tool_call>\n\nAvailable tools:\n- create_todo: Create a task/reminder. Args: title (string, required), due_date (string ISO8601, optional)\n- save_note: Save content as a note. Args: title (string, required), content (string, required)\n- save_memory: Save important information to long-term memory. Args: content (string, required), tags (string comma-separated, optional)\n\nRules:\n- Only call tools when the user explicitly asks you to create/save/remember something\n- Place tool calls at the END of your response, after the text reply\n- One tool_call tag per action");
+        sb.Append("\n\n[AVAILABLE ACTIONS]\nYou can take real actions by embedding tool calls in your response using this format:\n<tool_call>{\"name\": \"TOOL_NAME\", \"args\": {...}}</tool_call>\n\nAvailable tools:\n- create_todo: Create a task/reminder. Args: title (string, required), due_date (string ISO8601, optional)\n- save_note: Save content as a note. Args: title (string, required), content (string, required)\n- save_memory: Save important information to long-term memory. Args: content (string, required), tags (string comma-separated, optional)\n- propose_skill: Propose a reusable workflow/SOP skill draft for user approval after solving a non-trivial task. Args: name (string, required), description (string, required), trigger_keywords (string comma-separated, optional)\n- update_skill: Refine an existing skill with new lessons learned. Args: name (string, required), append_note (string, optional), description (string, optional), trigger_keywords (string comma-separated, optional)\n\nRules:\n- Call create_todo/save_note/save_memory when the user asks you to create/save/remember something; call propose_skill/update_skill when the user asks to save a workflow or after a reusable troubleshooting pattern emerges\n- Place tool calls at the END of your response, after the text reply\n- One tool_call tag per action");
         var reminderPersona = selectedAgent?.RoleName ?? GetSystemPromptTemplate("AssistantName", "");
         sb.Append(string.IsNullOrWhiteSpace(reminderPersona)
             ? "\n\n[REMINDER]\nAbove all, follow the persona and tone/style guidance at the top of this prompt."

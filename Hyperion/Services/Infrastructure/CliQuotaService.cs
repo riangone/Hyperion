@@ -107,7 +107,7 @@ public class CliQuotaService
         return ParseClaudeUsage(text, DateTimeOffset.UtcNow);
     }
 
-    private static readonly Regex ClaudeLine = new(@"^\s*(?<name>[^:\r\n]+?):\s*(?<pct>\d+(?:\.\d+)?)%\s*used(?:\s*·\s*resets\s+(?<reset>.+?))?\s*$", RegexOptions.Multiline | RegexOptions.Compiled);
+    private static readonly Regex ClaudeLine = new(@"^\s*(?<name>[^:\r\n]+?):\s*(?<pct>\d+(?:\.\d+)?)%\s*used(?:(?:[^\r\n]*?·\s*resets\s+(?<reset>[^\r\n]+?))|[^\r\n]*)\s*$", RegexOptions.Multiline | RegexOptions.Compiled);
 
     public static CliQuotaSnapshot ParseClaudeUsage(string text, DateTimeOffset now)
     {

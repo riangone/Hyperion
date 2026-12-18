@@ -163,14 +163,20 @@ public class ResilientCliExecutor : ICliExecutor
 
                     if (!shownText && chunk.Text != null)
                     {
-                        if (string.IsNullOrWhiteSpace(chunk.Text)) continue; // don't commit to this provider on whitespace
-                        if (chunk.Text.TrimStart().StartsWith("⚠️ [", StringComparison.Ordinal))
+                        if (heldError != null)
                         {
-                            heldError = chunk; // executor's "failed with no output" marker — hold it, maybe fall back
+                            heldError = heldError with { Text = heldError.Text + chunk.Text };
+                            continue;
+                        }
+                        if (string.IsNullOrWhiteSpace(chunk.Text)) continue; // don't commit to this provider on whitespace
+                        if (IsFailureOutput(chunk.Text))
+                        {
+                            heldError = chunk; // executor's error marker ([Error: ...] or ⚠️ [...]) — hold it, maybe fall back
                             continue;
                         }
                         shownText = true;
                     }
+                    if (heldError != null) continue;
                     yield return chunk;
                 }
             }

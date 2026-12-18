@@ -35,6 +35,68 @@ public sealed class HybridMemoryRanker
 
     internal static long Stamp(DateTime updatedAt) => updatedAt.Ticks;
 
+    internal static long SkillStamp(Skill s)
+    {
+        // Deterministic FNV-1a 64-bit hash so cache invalidates whenever Name/Description/TriggerKeywords change.
+        var text = $"{s.Name}\n{s.TriggerKeywords}\n{s.Description}";
+        unchecked
+        {
+            ulong hash = 14695981039346656037UL;
+            foreach (var c in text)
+            {
+                hash ^= c;
+                hash *= 1099511628211UL;
+            }
+            return (long)hash;
+        }
+    }
+
+    public async Task<List<int>?> RankSkillsAsync(string prompt, IReadOnlyList<Skill> skills, int take, CancellationToken ct = default)
+    {
+        if (!_embed.Enabled || string.IsNullOrWhiteSpace(prompt) || skills.Count == 0) return null;
+
+        var have = new List<(int Id, float[] Vec)>();
+        var missing = new List<(Skill Skill, long Stamp)>();
+        foreach (var s in skills)
+        {
+            var stamp = SkillStamp(s);
+            if (_cache.TryGetSkill(s.Id, _embed.ModelId, stamp, out var v)) have.Add((s.Id, v));
+            else missing.Add((s, stamp));
+        }
+
+        if (missing.Count > 0)
+        {
+            var toEmbed = missing.Take(32).ToList();
+            var texts = toEmbed.Select(x => string.IsNullOrWhiteSpace(x.Skill.TriggerKeywords)
+                ? $"{x.Skill.Name}: {x.Skill.Description}"
+                : $"{x.Skill.Name} [{x.Skill.TriggerKeywords}]: {x.Skill.Description}").ToList();
+            var vecs = await _embed.EmbedAsync(texts, ct);
+            if (vecs != null)
+            {
+                var items = new List<(int Id, long Stamp, float[] Vec)>(toEmbed.Count);
+                for (int i = 0; i < toEmbed.Count && i < vecs.Length; i++)
+                {
+                    items.Add((toEmbed[i].Skill.Id, toEmbed[i].Stamp, vecs[i]));
+                    have.Add((toEmbed[i].Skill.Id, vecs[i]));
+                }
+                _cache.PutSkills(items, _embed.ModelId);
+            }
+        }
+
+        if (have.Count == 0) return null;
+
+        var q = await _embed.EmbedAsync(new[] { prompt }, ct);
+        if (q is null || q.Length == 0) return null;
+        var qv = q[0];
+
+        return have.Select(h => (h.Id, Sim: Cosine(qv, h.Vec)))
+            .Where(x => x.Sim >= _minSimilarity)
+            .OrderByDescending(x => x.Sim)
+            .Take(take)
+            .Select(x => x.Id)
+            .ToList();
+    }
+
     internal static double Cosine(float[] a, float[] b)
     {
         if (a.Length != b.Length || a.Length == 0) return 0;

@@ -117,5 +117,6 @@ app.MapNotesEndpoints();
 app.MapFileManagerEndpoints();
 app.MapNotificationEndpoints();
 app.MapAttachmentEndpoints();
+app.MapGitEndpoints();
 
 app.Run();

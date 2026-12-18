@@ -37,6 +37,12 @@ public sealed class InFlightChatRegistry
         return ReferenceEquals(entry, created);
     }
 
+    /// <summary>
+    /// Look up an in-flight (or just completed) generation without creating one.
+    /// Used by the resume endpoint so a reconnect never starts a new generation.
+    /// </summary>
+    public bool TryGet(string key, out InFlightChat? entry) => _entries.TryGetValue(key, out entry);
+
     /// <summary>生成完了。再送が完了直後に届いても結果を返せるよう一定時間保持してから削除。</summary>
     public void Complete(string key, InFlightChat entry, bool retain = true)
     {

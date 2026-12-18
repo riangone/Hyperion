@@ -183,6 +183,9 @@ namespace Hyperion.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("INTEGER");
 
+                    b.Property<string>("BranchName")
+                        .HasColumnType("TEXT");
+
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("TEXT");
 
@@ -205,6 +208,9 @@ namespace Hyperion.Migrations
 
                     b.Property<int>("UserId")
                         .HasColumnType("INTEGER");
+
+                    b.Property<string>("WorktreePath")
+                        .HasColumnType("TEXT");
 
                     b.HasKey("Id");
 

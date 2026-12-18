@@ -74,7 +74,9 @@ public class AiService
         if (chatSessionId.HasValue)
         {
             session = await _db.ChatSessions.Include(s => s.Project).FirstOrDefaultAsync(s => s.Id == chatSessionId.Value);
-            workingDir = session?.Project?.RootPath;
+            workingDir = !string.IsNullOrWhiteSpace(session?.WorktreePath) && Directory.Exists(session.WorktreePath)
+                ? session.WorktreePath
+                : session?.Project?.RootPath;
         }
 
         if (string.IsNullOrWhiteSpace(provider) && !string.IsNullOrWhiteSpace(session?.Project?.PreferredProvider))
@@ -120,7 +122,9 @@ public class AiService
         if (chatSessionId.HasValue)
         {
             session = await _db.ChatSessions.Include(s => s.Project).FirstOrDefaultAsync(s => s.Id == chatSessionId.Value);
-            workingDir = session?.Project?.RootPath;
+            workingDir = !string.IsNullOrWhiteSpace(session?.WorktreePath) && Directory.Exists(session.WorktreePath)
+                ? session.WorktreePath
+                : session?.Project?.RootPath;
         }
 
         if (string.IsNullOrWhiteSpace(provider) && !string.IsNullOrWhiteSpace(session?.Project?.PreferredProvider))

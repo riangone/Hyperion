@@ -194,6 +194,34 @@ public class ResilienceTests
     }
 
     [Fact]
+    public async Task Stream_ErrorPrefixWithTrailingDetail_FallsBack_WithNotice()
+    {
+        var (exec, inner, health, _, _) = Create();
+        inner.Streams["opencode"] = () => new[]
+        {
+            "[Error: authentication_failed]",
+            "Failed to authenticate: OAuth session expired and could not be refreshed"
+        };
+        inner.Streams["claude"] = () => new[] { "Recovered" };
+        var text = await Collect(exec.ExecuteStreamAsync("p", "opencode"));
+        Assert.Contains("已自动切换到 `claude`", text);
+        Assert.EndsWith("Recovered", text);
+        Assert.DoesNotContain("authentication_failed", text);
+        Assert.DoesNotContain("OAuth session expired", text);
+        Assert.Equal(1, health.Snapshot("opencode").ConsecutiveFailures);
+    }
+
+    [Fact]
+    public async Task Stream_AllCandidatesReturnErrorPrefix_SurfacesFullError()
+    {
+        var (exec, inner, _, _, _) = Create(new() { ["AiSettings:Resilience:Enabled"] = "true", ["AiSettings:Resilience:AnnounceFallback"] = "false" });
+        inner.Streams["opencode"] = () => new[] { "[Error: authentication_failed]", "OAuth expired" };
+        inner.Streams["claude"] = () => new[] { "[Error: rate_limit]", " try later" };
+        var text = await Collect(exec.ExecuteStreamAsync("p", "opencode"));
+        Assert.Equal("[Error: rate_limit] try later", text);
+    }
+
+    [Fact]
     public void Candidates_Deduplicate_AliasesAndRequestedProvider()
     {
         var (exec, _, _, _, _) = Create(new() { ["AiSettings:Resilience:FallbackChain:0"] = "claudecode", ["AiSettings:Resilience:FallbackChain:1"] = "codex" });

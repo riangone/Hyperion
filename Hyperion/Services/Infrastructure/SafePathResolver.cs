@@ -20,7 +20,15 @@ public class SafePathResolver
             .Select(r => NormalizeDir(r!))
             .ToList();
 
-        _allowedRoots = configRoots.Concat(projectRoots).Distinct().ToList();
+        var worktreeRoots = db.ChatSessions
+            .Select(s => s.WorktreePath)
+            .Where(w => w != null && w != "")
+            .Distinct()
+            .ToList()
+            .Select(w => NormalizeDir(w!))
+            .ToList();
+
+        _allowedRoots = configRoots.Concat(projectRoots).Concat(worktreeRoots).Distinct().ToList();
     }
 
     public string? Resolve(string? requestedRoot, string? relativePath)
